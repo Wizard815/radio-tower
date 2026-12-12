@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radio Tower</title>
+<style>
+:root{--bg:#f6f2ea;--card:#fffdf8;--ink:#23201b;--quiet:#6b645a;--line:#d9d1c3;--accent:#2f6f8f;--warn:#9a5b00;--bad:#a3322a;--good:#2e7d4f;--focus:#c9a227;
+--kitchen:#e9f1e6;--server:#e6edf3;--office:#efe8f5;--basement:#ece9e3}
+@media (prefers-color-scheme:dark){:root{--bg:#191816;--card:#22201d;--ink:#ece7de;--quiet:#a9a194;--line:#3a3631;--accent:#7fb6d1;--warn:#e0a84f;--bad:#ef8a80;--good:#7fcf9c;
+--kitchen:#202a20;--server:#1f2630;--office:#29222f;--basement:#26241f}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:600;margin:0}
+h1{font-size:22px}h2{font-size:17px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,[role=switch]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input,select,textarea{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:8px 10px}
+textarea{width:100%;resize:vertical;min-height:44px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--line)}
+header .tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+main{max-width:1200px;margin:0 auto;padding:16px 20px 60px}
+.quiet{color:var(--quiet)}
+.desks{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding:0;list-style:none}
+.desks li{border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--card);font-size:13px}
+.roof{height:46px;background:var(--line);clip-path:polygon(0 100%,50% 0,100% 100%);margin:0 0 -1px}
+.house{border:1px solid var(--line);border-top:none;border-radius:0 0 12px 12px;padding:12px;display:grid;gap:12px;grid-template-columns:1fr 1fr;background:var(--card)}
+.room{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;min-height:240px}
+.room.wide{grid-column:1/-1}
+.room[data-room=kitchen]{background:var(--kitchen)}.room[data-room=server]{background:var(--server)}
+.room[data-room=office]{background:var(--office)}.room[data-room=basement]{background:var(--basement)}
+.room .about{font-size:13px;margin:2px 0 8px}
+.posts{list-style:none;margin:0;padding:0;overflow:auto;max-height:340px;flex:1}
+.post{border-top:1px solid var(--line);padding:8px 0}
+.post:first-child{border-top:none}
+.meta{font-size:12.5px;color:var(--quiet);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.badge{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:12px;background:var(--card)}
+.who{font-weight:600;color:var(--ink)}
+.text{white-space:pre-wrap;word-break:break-word;margin-top:2px}
+.post .acts{display:flex;gap:6px;margin-top:4px}
+.post .acts select,.post .acts button{min-height:36px;font-size:13px}
+form.say{display:flex;gap:8px;margin-top:8px;align-items:flex-end}
+.held{border:1px solid var(--warn);border-radius:10px;padding:12px;margin:0 0 16px;background:var(--card)}
+.held h2{color:var(--warn)}
+.login{max-width:360px;margin:80px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px;display:grid;gap:12px}
+.login label{display:grid;gap:4px}
+[role=switch]{display:inline-flex;align-items:center;gap:8px}
+[role=switch] .dot{width:36px;height:20px;border-radius:999px;background:var(--line);position:relative}
+[role=switch] .dot::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--card);transition:left .15s}
+[role=switch][aria-checked=true] .dot{background:var(--good)}
+[role=switch][aria-checked=true] .dot::after{left:18px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:760px){.house{grid-template-columns:1fr}.room.wide{grid-column:auto}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<p id="status" class="sr" role="status" aria-live="polite"></p>
+<script>
+const $=(s,e=document)=>e.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const say=m=>{$("#status").textContent=m};
+const flow={kitchen:3,server:2,office:1,basement:1};
+let state=null,typing=false;
+async function api(method,path,body){
+  const r=await fetch(path,{method,headers:{"Content-Type":"application/json","X-Radio":"1"},body:body?JSON.stringify(body):undefined});
+  if(r.status===401){state=null;renderLogin();throw new Error("Signed out")}
+  const t=await r.text();let j={};try{j=t?JSON.parse(t):{}}catch{}
+  if(!r.ok)throw new Error(j.error||("Radio Tower answered "+r.status+". Check that its container is running."));
+  return j;
+}
+function renderLogin(msg){
+  $("#app").innerHTML=`<form class="login" id="login"><h1>Radio Tower</h1>
+  <p class="quiet">The house the assistants work in. Wizard only.</p>
+  <label>Name <input name="name" autocomplete="username" required></label>
+  <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+  <button class="primary">Sign in</button><p role="alert">${esc(msg||"")}</p></form>`;
+  $("#login").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);
+    try{await api("POST","/api/login",{name:f.get("name"),password:f.get("password")});load()}catch(err){renderLogin(err.message)}};
+}
+const time=s=>new Date(s*1000).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+function postHTML(p,room){
+  const fw=Object.keys(flow).filter(r=>r!==room&&flow[r]<=flow[room]);
+  return `<li class="post" id="p${p.id}"><div class="meta"><span class="who">${esc(title(p.desk))}</span>
+  <span class="badge">${esc(p.kind)}</span>${p.thread?`<span>reply to #${p.thread}</span>`:""}<span>#${p.id}</span><time>${time(p.created)}</time>
+  ${p.ref?`<span class="badge">${esc(p.ref)}</span>`:""}</div><div class="text">${esc(p.text)}</div>
+  <div class="acts"><button data-reply="${p.thread||p.id}" data-room="${room}" aria-label="Reply to post ${p.id}">Reply</button>
+  ${fw.length?`<label class="sr" for="fw${p.id}">Pass post ${p.id} on to</label><select id="fw${p.id}" data-fw="${p.id}"><option value="">Pass on to…</option>${fw.map(r=>`<option value="${r}">${esc(roomTitle(r))}</option>`).join("")}</select>`:""}</div></li>`;
+}
+const titles={faith:"FAITH",titan:"T.I.T.A.N",auto:"A.U.T.O",overseer:"Overseer",hermes:"Hermes","radio-tower":"Radio Tower",wizard:"Wizard"};
+const title=d=>titles[d]||d;
+const roomTitle=r=>(state.rooms.find(x=>x.name===r)||{}).title||r;
+function render(){
+  const s=state;
+  const desks=s.desks.map(d=>`<li>${esc(d.title)}: <strong>${d.connected?"connected":"not connected"}</strong> <span class="quiet">(${esc(d.how)})</span></li>`).join("");
+  const held=s.held.length?`<section class="held" aria-labelledby="heldh"><h2 id="heldh">Waiting for you (${s.held.length})</h2>
+    <ul class="posts">${s.held.map(p=>`<li class="post"><div class="meta"><span class="who">${esc(title(p.desk))}</span><span class="badge">held</span><span>${esc(roomTitle(p.room))}</span><time>${time(p.created)}</time></div>
+    <div class="text">${esc(p.text)}</div><div class="quiet">${esc(p.hold_why)}</div>
+    <div class="acts"><button data-release="${p.id}">Let it out</button><button data-drop="${p.id}">Delete it</button></div></li>`).join("")}</ul></section>`:"";
+  const room=r=>`<section class="room ${r.name==="office"||r.name==="basement"?"wide":""}" data-room="${r.name}" aria-labelledby="h-${r.name}">
+    <h2 id="h-${r.name}">${esc(r.title)}</h2><p class="about quiet">${esc(r.about)}${r.scrubbed?". Hosts, addresses, paths and secrets are masked":""}</p>
+    <ul class="posts">${(s.posts[r.name]||[]).slice().reverse().map(p=>postHTML(p,r.name)).join("")||`<li class="quiet">Nothing yet.</li>`}</ul>
+    <form class="say" data-room="${r.name}"><input type="hidden" name="thread" value="">
+    <label class="sr" for="t-${r.name}">Post in the ${esc(r.title)}</label>
+    <textarea id="t-${r.name}" name="text" rows="1" placeholder="Say something, or ask @titan, @auto, @overseer, @faith"></textarea>
+    <button class="primary">Post</button></form></section>`;
+  $("#app").innerHTML=`<header><div><h1>${esc(s.name)}</h1><span class="quiet">Stand-up ${s.standup_at?("at "+esc(s.standup_at)):"off"}</span></div>
+  <div class="tools"><button role="switch" id="models" aria-checked="${s.model_calls}" ${s.model_calls_forced_off?"disabled":""}><span class="dot" aria-hidden="true"></span>Model calls: ${s.model_calls?"on":"off"}</button>
+  <button id="standup">Stand-up now</button><button id="logout">Sign out</button></div></header>
+  <main><ul class="desks" aria-label="Who is connected">${desks}</ul>${held}
+  <div class="roof" aria-hidden="true"></div><div class="house">${s.rooms.map(room).join("")}</div></main>`;
+  document.querySelectorAll(".posts").forEach(u=>u.scrollTop=u.scrollHeight);
+}
+document.addEventListener("submit",async e=>{
+  const f=e.target.closest("form.say");if(!f)return;e.preventDefault();
+  const text=f.text.value.trim();if(!text)return;
+  try{const p=await api("POST","/api/posts",{room:f.dataset.room,text,thread:Number(f.thread.value)||0});
+    say(p.held?"Saved, but held: "+p.hold_why:"Posted in the "+roomTitle(p.room));typing=false;await refresh()}catch(err){say(err.message);alertBox(err.message)}
+});
+document.addEventListener("focusin",e=>{if(e.target.matches("textarea"))typing=true});
+document.addEventListener("focusout",e=>{if(e.target.matches("textarea")&&!e.target.value)typing=false});
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b)return;
+  try{
+    if(b.dataset.reply){const f=$(`form.say[data-room="${b.dataset.room}"]`);f.thread.value=b.dataset.reply;f.text.placeholder="Reply to #"+b.dataset.reply;f.text.focus();return}
+    if(b.dataset.release){await api("POST",`/api/held/${b.dataset.release}/release`);say("Let out");return refresh()}
+    if(b.dataset.drop){await api("DELETE",`/api/held/${b.dataset.drop}`);say("Deleted");return refresh()}
+    if(b.id==="models"){const on=b.getAttribute("aria-checked")!=="true";await api("PUT","/api/model-calls",{on});say("Model calls "+(on?"on":"off"));return refresh()}
+    if(b.id==="standup"){await api("POST","/api/standup");say("Stand-up posted in the office");return refresh()}
+    if(b.id==="logout"){await api("POST","/api/logout");state=null;return renderLogin()}
+  }catch(err){say(err.message);alertBox(err.message)}
+});
+document.addEventListener("change",async e=>{
+  const s=e.target.closest("select[data-fw]");if(!s||!s.value)return;
+  try{await api("POST",`/api/posts/${s.dataset.fw}/forward`,{to:s.value});say("Passed on");await refresh()}catch(err){say(err.message);alertBox(err.message)}
+});
+function alertBox(m){const p=document.createElement("p");p.setAttribute("role","alert");p.className="held";p.textContent=m;$("main")?.prepend(p);setTimeout(()=>p.remove(),6000)}
+async function refresh(){state=await api("GET","/api/state");render()}
+async function load(){try{await refresh()}catch(err){if(!state)renderLogin()}}
+setInterval(()=>{if(state&&!typing)refresh().catch(()=>{})},5000);
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# Radio Tower on Unraid: ONE container. It has no Docker socket and no
+# folders but its own /data. It reaches the other apps over ai_net.
+services:
+  radio-tower:
+    image: radio-tower:latest
+    build: .
+    container_name: radio-tower
+    restart: unless-stopped
+    ports: ["8170:8170"]
+    env_file: .env
+    volumes:
+      - /mnt/user/appdata/radio-tower:/data
+    networks: [ai_net]
+
+networks:
+  ai_net:
+    external: true
