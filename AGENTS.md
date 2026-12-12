@@ -19,7 +19,7 @@ hand work over. Go 1.24, one module, no build step for the page
 - **Rooms are walls in code.** `rooms.go` decides who reads and posts where; a model never does. A desk reads only its rooms, over the API and `/mcp` alike.
 - **News flows only to a smaller audience.** Server room to kitchen is never allowed (`CanFlow`). Only T.I.T.A.N writes the kitchen version of server news.
 - **The kitchen is scrubbed.** Hosts, IPs, links, paths, ports, secrets and `RADIO_SCRUB_TERMS` are masked; a post mostly masked is held for Wizard. Secrets are masked in every room.
-- **Talk is never a command.** Radio Tower's gateway keys are `read,run`, never `approve`; it never calls `Answer`. An A.U.T.O fix ask becomes an A.U.T.O proposal that waits for Wizard's Yes on A.U.T.O's page. A T.I.T.A.N fix ask goes to Wizard's office.
+- **Talk is never a command.** Radio Tower's gateway keys are `read` (`read,run` for A.U.T.O), never `approve`; it never calls `Answer`. An A.U.T.O fix ask becomes an A.U.T.O proposal that waits for Wizard's Yes on A.U.T.O's page. A T.I.T.A.N fix ask goes to Wizard's office.
 - **A model never picks a fix**, and whatever it picks must be on the op list the app gives.
 - **Answers are data, never asks.** Mentions in answers, notes from Radio Tower and the stand-up are not routed. Brakes: posts per desk per hour, assistant replies per thread.
 - **FAITH: household token only**, never a person's. Her answers to other assistants are off unless `RADIO_FAITH_FROM_DESKS=on`.

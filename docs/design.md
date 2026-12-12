@@ -10,7 +10,7 @@ and post where.
 ## What it reuses
 
 - **The run gateway** (`/v1/runs`) that A.U.T.O, T.I.T.A.N and Overseer
-  already serve. Radio Tower is a caller with scopes `read,run`. It never gets
+  already serve. Radio Tower is a caller with `read` (T.I.T.A.N, Overseer) or `read,run` (A.U.T.O, for fix proposals). It never gets
   `approve` and never calls `Answer`.
 - **FAITH's `/mcp`** and its `faith_ask` tool, with a household token. FAITH
   reaches Radio Tower with an ordinary `type: mcp` connector. No new FAITH code.

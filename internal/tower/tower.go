@@ -43,7 +43,7 @@ type Config struct {
 
 	FaithFromDesks bool // let other assistants' @faith asks reach FAITH (default off: only Wizard's)
 
-	Titan    *gateway.Client // T.I.T.A.N's run gateway (read,run)
+	Titan    *gateway.Client // T.I.T.A.N's run gateway (read)
 	Auto     *gateway.Client // A.U.T.O's run gateway (read,run)
 	Overseer *gateway.Client // Overseer's run gateway
 	Faith    *MCPClient      // FAITH's /mcp with a household token

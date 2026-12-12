@@ -328,7 +328,7 @@ func (t *Tower) login(w http.ResponseWriter, r *http.Request) {
 func (t *Tower) deskStatus() []map[string]any {
 	return []map[string]any{
 		{"desk": "faith", "title": "FAITH", "connected": t.Cfg.Faith.On(), "how": "her /mcp, household token"},
-		{"desk": "titan", "title": "T.I.T.A.N", "connected": t.Cfg.Titan.On(), "how": "run gateway (read, run) + signed hook", "hook": t.Cfg.TitanHookSecret != ""},
+		{"desk": "titan", "title": "T.I.T.A.N", "connected": t.Cfg.Titan.On(), "how": "run gateway (read) + signed hook", "hook": t.Cfg.TitanHookSecret != ""},
 		{"desk": "auto", "title": "A.U.T.O", "connected": t.Cfg.Auto.On(), "how": "run gateway (read, run)"},
 		{"desk": "overseer", "title": "Overseer", "connected": t.Cfg.Overseer.On(), "how": "run gateway (search)", "ingest": t.Cfg.Ingest.On()},
 		{"desk": "mattermost", "title": "Mattermost", "connected": t.Cfg.Mattermost.On(), "how": "radio bot, Wizard-only channels"},

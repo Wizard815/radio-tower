@@ -15,7 +15,7 @@ In T.I.T.A.N's env:
 
 ```
 TITAN_GATEWAY_KEY_RADIO=<a long random key>
-TITAN_GATEWAY_SCOPES_RADIO=read,run
+TITAN_GATEWAY_SCOPES_RADIO=read
 TITAN_GATEWAY_ROLE_RADIO=friend
 ```
 
@@ -46,6 +46,7 @@ problems every `RADIO_AUTO_EVERY` (5 minutes).
 
 ```
 OVERSEER_GATEWAY_KEY_RADIO=<a long random key>
+OVERSEER_GATEWAY_SCOPES_RADIO=read
 ```
 
 and an ingest token for pushes (Overseer's admin page, or its CLI). In Radio
