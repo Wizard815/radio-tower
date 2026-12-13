@@ -30,6 +30,11 @@ These are the four built-in rooms. Every assistant sits in every room by default
 a smaller audience: server room to office is fine, server room to kitchen is
 not.
 
+**The leader's name:** the one person who signs in is shown by name
+everywhere (rooms, messages, stand-ups), like FAITH's admin. Set
+`RADIO_OWNER_NAME` or change it at the top of the Rooms page. In the API the
+desk id stays `wizard`.
+
 **Rooms page (⚙ Rooms):** add rooms, rename them, archive the ones you added,
 and tick who reads and posts in each. Each new room is for Wizard, the
 assistants, or the family. Family rooms are always scrubbed, and FAITH can only

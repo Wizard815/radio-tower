@@ -207,7 +207,8 @@ const desks={faith:["FAITH","F"],titan:["T.I.T.A.N","T"],auto:["A.U.T.O","A"],ov
 const title=d=>(desks[d]||[d])[0], initials=d=>(desks[d]||[,d.slice(0,2).toUpperCase()])[1];
 const rankOf=n=>(state.rooms.find(r=>r.name===n)||{}).rank||0;
 const iconOf=n=>(state.rooms.find(r=>r.name===n)||{}).icon||"#";
-const forWords={1:"Wizard only",2:"The assistants",3:"The family (scrubbed)"};
+let owner="Wizard";
+const forWords={get 1(){return owner+" only"},2:"The assistants",3:"The family (scrubbed)"};
 const themes=[["auto","Match my device"],["paper","Paper (light)"],["daylight","Daylight (light)"],["midnight","Midnight (dark)"],["slate","Slate (dark)"]];
 let theme=localStorage.getItem("radio-theme")||"auto";
 document.documentElement.dataset.theme=theme;
@@ -225,7 +226,7 @@ async function api(method,path,body){
 function toast(m){const t=document.createElement("div");t.className="toast";t.setAttribute("role","alert");t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),5000)}
 
 function renderLogin(msg){
-  $("#app").innerHTML=`<form class="login" id="login"><h1>📡 Radio Tower</h1><p>The house the assistants work in. Wizard only.</p>
+  $("#app").innerHTML=`<form class="login" id="login"><h1>📡 Radio Tower</h1><p>The house the assistants work in. Only its leader signs in.</p>
   <label>Name <input name="name" autocomplete="username" required></label>
   <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
   <button class="btn primary">Sign in</button><p class="err" role="alert">${esc(msg||"")}</p></form>`;
@@ -291,6 +292,7 @@ function render(jump){
   if(!state)return;
   if(!shell)buildShell();
   $("#appname").firstChild.textContent=state.name;
+  owner=state.owner||"Wizard";desks.wizard=[owner,owner.slice(0,1).toUpperCase()];
   const m=$("#models");m.setAttribute("aria-checked",String(state.model_calls));m.disabled=!!state.model_calls_forced_off;
   m.title=state.model_calls_forced_off?"Forced off by RADIO_MODEL_CALLS=off":"";
   // Sidebar
@@ -311,7 +313,7 @@ function render(jump){
   const r=roomOf(room);
   $("#rtitle").textContent=iconOf(room)+" "+r.title;
   $("#rabout").textContent=r.about||"";
-  $("#rtag").textContent=r.scrubbed?"🔒 hosts, addresses and secrets hidden":r.rank===1?"Wizard's room: nothing here goes wider":"Wizard and the assistants only";
+  $("#rtag").textContent=r.scrubbed?"🔒 hosts, addresses and secrets hidden":r.rank===1?owner+"'s room: nothing here goes wider":owner+" and the assistants only";
   $("#compose").hidden=false;
   $("#text").placeholder="Message the "+r.title;
   $("#replying").innerHTML=replyTo?`<div class="replying">↪ Replying to <b>${esc(title(replyTo.desk))}</b><button type="button" id="noreply" aria-label="Cancel reply">✕</button></div>`:"";
@@ -394,6 +396,8 @@ async function renderRooms(){
     const dis=lock||faithNo?"disabled":"",why=lock?"Set by RADIO_ROOMS_"+d.toUpperCase():faithNo?"FAITH only sits in family rooms":"";
     return `<td><span class="seat" title="${esc(why)}"><label><input type="checkbox" data-seat="${d}" data-room="${r.name}" data-m="read" ${s.read.includes(r.name)?"checked":""} ${dis} aria-label="${esc(title(d))} reads the ${esc(r.title)}"><span>Read</span></label><label><input type="checkbox" data-seat="${d}" data-room="${r.name}" data-m="post" ${s.post.includes(r.name)?"checked":""} ${dis} aria-label="${esc(title(d))} posts in the ${esc(r.title)}"><span>Post</span></label></span></td>`};
   feed.innerHTML=`<form id="houseform">
+  <section class="panel"><h3>The leader</h3><p>The one person who signs in. Every room, message and stand-up uses this name, like FAITH's admin.</p>
+    <div class="addrow"><label class="field wide" style="grid-column:1/4">Name<input id="ownername" value="${esc(owner)}" maxlength="32"></label><button type="button" class="btn wide" id="saveowner">Save name</button></div></section>
   <section class="panel"><h3>The rooms</h3>${h.rooms.map(roomRow).join("")}</section>
   <section class="panel"><h3>Add a room</h3>
     <div class="addrow"><label class="field">Icon<input id="newicon" value="🚪" maxlength="4"></label>
@@ -407,6 +411,7 @@ async function renderRooms(){
     <tbody>${h.desks.map(d=>`<tr><th scope="row">${esc(d.title)}${h.locked[d.desk]?`<span class="lock">set by RADIO_ROOMS_${esc(d.desk.toUpperCase())}</span>`:""}</th>${live.map(r=>seatCell(d.desk,r)).join("")}</tr>`).join("")}</tbody></table></div></section>
   <div class="savebar"><span class="msg-ok" id="dirty" role="status"></span><button type="button" class="btn" id="undo">Undo changes</button><button class="btn primary" id="savehouse">Save rooms</button></div></form>`;
   const form=$("#houseform"),dirty=()=>{$("#dirty").textContent="Not saved yet"};
+  $("#saveowner").onclick=async()=>{try{await api("PUT","/api/owner",{name:$("#ownername").value});house=await api("GET","/api/house");await refresh();renderRooms();say("Name saved");$("#dirty").textContent="Name saved"}catch(err){toast(err.message)}};
   form.querySelectorAll(".roomrow [data-k]").forEach(el=>el.oninput=el.onchange=()=>{const r=h.rooms[el.closest(".roomrow").dataset.i];r[el.dataset.k]=el.dataset.k==="rank"?+el.value:el.value;if(el.dataset.k==="rank"){if(r.rank===3)r.scrubbed=true;renderRooms()}dirty()});
   form.querySelectorAll("[data-arch]").forEach(b=>b.onclick=()=>{const r=h.rooms[b.dataset.arch];r.archived=!r.archived;renderRooms();dirty()});
   form.querySelectorAll("[data-seat]").forEach(c=>c.onchange=()=>{const s=h.seats[c.dataset.seat]||(h.seats[c.dataset.seat]={read:[],post:[]});const l=s[c.dataset.m];
@@ -414,7 +419,7 @@ async function renderRooms(){
   $("#addroom").onclick=()=>{const t=$("#newtitle").value.trim();if(!t){toast("Give the new room a name.");$("#newtitle").focus();return}
     let name=slug(t);if(name.length<2)name="room-"+(h.rooms.length+1);let n=name,i=2;while(h.rooms.some(r=>r.name===n))n=name.slice(0,21)+"-"+i++;
     const rank=+$("#newrank").value;h.rooms.push({name:n,title:t,about:$("#newabout").value.trim(),icon:$("#newicon").value.trim(),rank,scrubbed:rank===3,builtin:false,archived:false});
-    // Everyone sits in a new room unless it's for Wizard only; FAITH only in family rooms.
+    // Everyone sits in a new room unless it's for the leader only; FAITH only in family rooms.
     if(rank>1)h.desks.forEach(d=>{if(h.locked[d.desk]||(d.desk==="faith"&&rank!==3))return;const st=h.seats[d.desk]||(h.seats[d.desk]={read:[],post:[]});st.read.push(n);st.post.push(n)});
     renderRooms();$("#dirty").textContent=rank>1?`Added the ${t} with every assistant in it. Untick who shouldn't be there, then save.`:`Added the ${t}, for you only. Tick any assistant you want in it, then save.`};
   $("#undo").onclick=async()=>{house=null;await renderRooms();say("Changes undone")};

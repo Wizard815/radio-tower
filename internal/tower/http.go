@@ -172,7 +172,7 @@ func (t *Tower) Handler() http.Handler {
 			rooms[rm.Name] = ps
 		}
 		held, _ := t.DB.List(ctx, store.Query{OnlyHeld: true, NewestTop: true})
-		writeJSON(w, 200, map[string]any{"name": t.Cfg.Name, "rooms": t.House.List(), "posts": rooms, "held": held,
+		writeJSON(w, 200, map[string]any{"name": t.Cfg.Name, "owner": Owner(), "rooms": t.House.List(), "posts": rooms, "held": held,
 			"desks": t.deskStatus(), "model_calls": t.ModelsOn(ctx), "model_calls_forced_off": t.Cfg.ModelsOff, "standup_at": t.Cfg.StandupAt})
 	}))
 	mux.HandleFunc("POST /api/posts", t.wizard(func(w http.ResponseWriter, r *http.Request) {
@@ -260,6 +260,20 @@ func (t *Tower) Handler() http.Handler {
 		}
 		t.Cfg.Log.Info("rooms changed", "by", t.who(r))
 		writeJSON(w, 200, t.housePage())
+	}))
+	mux.HandleFunc("PUT /api/owner", t.wizard(func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Name string `json:"name"`
+		}
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&in) != nil {
+			fail(w, bad(400, "send JSON"))
+			return
+		}
+		if err := t.SetOwner(r.Context(), in.Name); err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, 200, map[string]any{"owner": Owner()})
 	}))
 	mux.HandleFunc("GET /api/standups", t.wizard(func(w http.ResponseWriter, r *http.Request) {
 		ps, err := t.DB.List(r.Context(), store.Query{Kind: KindStandup, Limit: 60, NewestTop: true})
@@ -401,7 +415,7 @@ func (t *Tower) deskStatus() []map[string]any {
 		{"desk": "titan", "title": "T.I.T.A.N", "connected": t.Cfg.Titan.On(), "how": "run gateway (read) + signed hook", "hook": t.Cfg.TitanHookSecret != ""},
 		{"desk": "auto", "title": "A.U.T.O", "connected": t.Cfg.Auto.On(), "how": "run gateway (read, run)"},
 		{"desk": "overseer", "title": "Overseer", "connected": t.Cfg.Overseer.On(), "how": "run gateway (search)", "ingest": t.Cfg.Ingest.On()},
-		{"desk": "mattermost", "title": "Mattermost", "connected": t.Cfg.Mattermost.On(), "how": "radio bot, Wizard-only channels"},
+		{"desk": "mattermost", "title": "Mattermost", "connected": t.Cfg.Mattermost.On(), "how": "radio bot, channels only " + Owner() + " is in"},
 	}
 }
 
@@ -515,7 +529,7 @@ func (t *Tower) mcp(w http.ResponseWriter, r *http.Request, desk string) {
 			}
 			s := fmt.Sprintf("Posted #%d in the %s.", p.ID, p.Room)
 			if p.Held {
-				s = fmt.Sprintf("Saved #%d, but it waits for Wizard: %s.", p.ID, p.HoldWhy)
+				s = fmt.Sprintf("Saved #%d, but it waits for %s: %s.", p.ID, Owner(), p.HoldWhy)
 			}
 			text(s, false)
 		default:

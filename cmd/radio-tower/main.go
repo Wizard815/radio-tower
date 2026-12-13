@@ -129,6 +129,7 @@ func main() {
 func config() (tower.Config, error) {
 	c := tower.Config{
 		Name:            env("RADIO_NAME", "Radio Tower"),
+		OwnerName:       env("RADIO_OWNER_NAME", titleCase(env("RADIO_OWNER", "wizard"))),
 		DeskKeys:        map[string]string{},
 		ScrubTerms:      env("RADIO_SCRUB_TERMS", ""),
 		FaithFromDesks:  env("RADIO_FAITH_FROM_DESKS", "") == "on",
@@ -194,4 +195,13 @@ func config() (tower.Config, error) {
 	}
 	c.Mattermost = mm
 	return c, nil
+}
+
+// titleCase turns a sign-in name like "wizard" into "Wizard" for people.
+func titleCase(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }

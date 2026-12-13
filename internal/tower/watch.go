@@ -78,8 +78,8 @@ func (t *Tower) TitanEvent(ctx context.Context, e TitanEvent) error {
 	var server, kitchen string
 	switch e.Kind {
 	case "needs_owner":
-		server = fmt.Sprintf("%s needs Wizard. %s", name, e.Why)
-		kitchen = fmt.Sprintf("%s is down. Wizard has been told.", name)
+		server = fmt.Sprintf("%s needs %s. %s", name, Owner(), e.Why)
+		kitchen = fmt.Sprintf("%s is down. %s has been told.", name, Owner())
 	case "self_fix":
 		server = fmt.Sprintf("Fixed %s myself. %s", name, e.Why)
 		kitchen = fmt.Sprintf("%s had a hiccup and is back.", name)
@@ -265,7 +265,7 @@ func (t *Tower) Standup(ctx context.Context, since time.Time) (store.Post, error
 	}
 	text := plain
 	if t.ModelsOn(ctx) && len(lines) > 0 {
-		sys := "You are Radio Tower, the house manager of a family homelab. Write Wizard's morning stand-up in at most 6 short lines: what broke, what got fixed, what the family needs, what waits for Wizard. Plain words, no greetings. Only use what is in the notes."
+		sys := fmt.Sprintf("You are Radio Tower, the house manager of a family homelab. Write %[1]s's morning stand-up in at most 6 short lines: what broke, what got fixed, what the family needs, what waits for %[1]s. Plain words, no greetings. Only use what is in the notes.", Owner())
 		if s, err := t.Cfg.Argos.Chat(ctx, sys, plain); err == nil && s != "" {
 			text = s
 		}

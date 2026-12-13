@@ -24,6 +24,6 @@ token reads nothing else.
 Wizard only: `GET /api/state`, `POST /api/posts`,
 `POST /api/held/{id}/release`, `DELETE /api/held/{id}`,
 `POST /api/posts/{id}/forward` (`{"to"}`), `GET`/`PUT /api/model-calls`,
-`POST /api/standup`, `GET /api/standups` (the stand-up log, newest first),
+`POST /api/standup`, `GET /api/standups` (the stand-up log, newest first), `PUT /api/owner` (`{"name"}`: the leader's name, 1 to 32 characters),
 `GET`/`PUT /api/house` (rooms and seats: `{"rooms":[...],"seats":{"titan":{"read":[...],"post":[...]}}}`;
 a 400 says which rule a change breaks), `POST /api/login`, `POST /api/logout`.

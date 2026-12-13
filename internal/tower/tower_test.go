@@ -936,3 +936,36 @@ func TestHTTP_StandupsForTheOrb(t *testing.T) {
 		t.Fatalf("standups: %d %s", r.Code, r.Body)
 	}
 }
+
+func TestTower_LeaderNameShowsEverywhere(t *testing.T) {
+	w := newWorld(t, func(c *Config) { c.OwnerName = "Sam" })
+	t.Cleanup(func() { setOwner("") })
+	ctx := context.Background()
+	if Title(Wizard) != "Sam" || w.T.House.RoomTitle(Office) != "Sam's office" {
+		t.Fatalf("name from config: %q %q", Title(Wizard), w.T.House.RoomTitle(Office))
+	}
+	// Saving the rooms page keeps the name slot, so a new name still shows.
+	if _, err := w.T.House.Save(ctx, w.T.House.Plan()); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.T.SetOwner(ctx, "Alex"); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := w.T.House.Room(Office); r.Title != "Alex's office" || !strings.Contains(r.About, "needs Alex") {
+		t.Fatalf("office after a rename: %+v", r)
+	}
+	w.T.Post(ctx, Wizard, In{Room: Server, Text: "@auto fix pc1 restart_service plex because it stopped answering"})
+	ps := w.posts(t, Server)
+	if !strings.Contains(ps[len(ps)-1].Text, "Offered to Alex") {
+		t.Fatalf("A.U.T.O's answer names the leader: %+v", ps[len(ps)-1])
+	}
+	for _, bad := range []string{"", "two\nlines", "{owner}", strings.Repeat("x", 40)} {
+		if err := w.T.SetOwner(ctx, bad); status(err) != 400 {
+			t.Errorf("name %q: %v", bad, err)
+		}
+	}
+	// It's kept: a restart reads it back.
+	if New(Config{}, w.T.DB); Owner() != "Alex" {
+		t.Fatalf("after restart: %q", Owner())
+	}
+}

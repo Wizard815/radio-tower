@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/wizard815/radiotower/internal/gateway"
 	"github.com/wizard815/radiotower/internal/store"
@@ -34,6 +35,7 @@ var kinds = map[string]bool{KindNews: true, KindAsk: true, KindAnswer: true, Kin
 // Config is everything Radio Tower is told at startup.
 type Config struct {
 	Name       string            // shown on the page
+	OwnerName  string            // the leader's name (RADIO_OWNER_NAME); the page can change it
 	DeskKeys   map[string]string // sha256 hex of a key -> desk
 	ScrubTerms string            // extra exact words the kitchen never shows
 	HoldOver   float64           // a kitchen post more masked than this waits for Wizard (default 0.6)
@@ -102,6 +104,13 @@ func New(cfg Config, db *store.DB) *Tower {
 	if cfg.Name == "" {
 		cfg.Name = "Radio Tower"
 	}
+	name := cfg.OwnerName
+	if db != nil {
+		if s := db.Setting(context.Background(), "owner_name"); s != "" {
+			name = s
+		}
+	}
+	setOwner(name)
 	h, err := LoadHouse(context.Background(), db)
 	if err != nil {
 		cfg.Log.Error("rooms", "err", err)
@@ -215,7 +224,7 @@ func (t *Tower) check(ctx context.Context, desk string, in In) (store.Post, erro
 			return p, bad(429, "%s has posted %d times this hour; that's the limit", Title(desk), n)
 		}
 		if thread > 0 && t.DB.DeskReplies(ctx, thread) >= t.Cfg.ThreadMax {
-			return p, bad(429, "that thread has %d replies from assistants; it waits for Wizard now", t.Cfg.ThreadMax)
+			return p, bad(429, "that thread has %d replies from assistants; it waits for %s now", t.Cfg.ThreadMax, Owner())
 		}
 	}
 	text = Secrets(text)
@@ -310,6 +319,19 @@ func (t *Tower) ModelsOn(ctx context.Context) bool {
 		return false
 	}
 	return t.DB.Setting(ctx, "model_calls") != "off"
+}
+
+// SetOwner changes the leader's name everywhere and keeps it.
+func (t *Tower) SetOwner(ctx context.Context, name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" || utf8.RuneCountInString(name) > 32 || strings.ContainsAny(name, "\r\n{}") {
+		return bad(400, "the name must be one line of 1 to 32 characters")
+	}
+	if err := t.DB.SetSetting(ctx, "owner_name", name); err != nil {
+		return err
+	}
+	setOwner(name)
+	return nil
 }
 
 // SetModels saves the page's Model calls switch.

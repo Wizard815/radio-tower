@@ -39,7 +39,7 @@ func (t *Tower) answer(ctx context.Context, ask store.Post, desk string) {
 			return
 		}
 		if ask.Desk != Wizard && !t.Cfg.FaithFromDesks {
-			note(fmt.Sprintf("FAITH takes asks from people here, not from %s. Wizard can ask her, or turn on RADIO_FAITH_FROM_DESKS.", Title(ask.Desk)))
+			note(fmt.Sprintf("FAITH takes asks from people here, not from %s. %s can ask her, or turn on RADIO_FAITH_FROM_DESKS.", Title(ask.Desk), Owner()))
 			return
 		}
 		text, err := t.Cfg.Faith.Ask(ctx, q)
@@ -123,7 +123,7 @@ func (t *Tower) pick(ctx context.Context, desk string, ask store.Post, q string)
 			// Tower never holds one. So a fix ask is handed to Wizard.
 			t.say(ctx, Self, In{Room: Office, Kind: KindHandoff, Ref: fmt.Sprintf("post:%d", ask.ID),
 				Text: fmt.Sprintf("%s asked T.I.T.A.N to %s in the %s. T.I.T.A.N takes fixes from its own page: have a look there.", Title(ask.Desk), q, ask.Room)})
-			return nil, "T.I.T.A.N takes fixes only on its own page. I've put it in Wizard's office."
+			return nil, "T.I.T.A.N takes fixes only on its own page. I've put it in the " + t.House.RoomTitle(Office) + "."
 		}
 	case "auto":
 		switch first {
@@ -189,9 +189,9 @@ func (t *Tower) run(ctx context.Context, c *gateway.Client, req gateway.Request)
 	for i := 0; ; i++ {
 		switch {
 		case r.Status == gateway.Waiting:
-			s := "Offered to Wizard; it runs after the Yes"
+			s := "Offered to " + Owner() + "; it runs after the Yes"
 			if r.Approval != nil {
-				s = "Offered to Wizard: " + r.Approval.Text + ". It runs after the Yes"
+				s = "Offered to " + Owner() + ": " + r.Approval.Text + ". It runs after the Yes"
 				if r.Approval.Where != "" {
 					s += " on " + r.Approval.Where
 				}

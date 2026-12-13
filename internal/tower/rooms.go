@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unicode/utf8"
 
 	"github.com/wizard815/radiotower/internal/store"
@@ -57,7 +58,7 @@ type Room struct {
 var BuiltinRooms = []Room{
 	{Name: Kitchen, Title: "Kitchen", About: "Family and house news", Icon: "🍳", Scrub: true, Rank: ForFamily, Builtin: true},
 	{Name: Server, Title: "Server room", About: "Outages, disks, updates, fix proposals", Icon: "🖥️", Rank: ForAssistants, Builtin: true},
-	{Name: Office, Title: "Wizard's office", About: "Stand-up, hand-offs, anything that needs Wizard", Icon: "🗂️", Rank: ForWizard, Builtin: true},
+	{Name: Office, Title: "{owner}'s office", About: "Stand-up, hand-offs, anything that needs {owner}", Icon: "🗂️", Rank: ForWizard, Builtin: true},
 	{Name: Basement, Title: "Basement", About: "Overseer's records: lookups", Icon: "📦", Rank: ForWizard, Builtin: true},
 }
 
@@ -113,10 +114,31 @@ func defaultSeat(desk string, r Room) (read, post bool) {
 // DeskTitle is how a desk is written for people.
 var DeskTitle = map[string]string{
 	"faith": "FAITH", "titan": "T.I.T.A.N", "auto": "A.U.T.O", "overseer": "Overseer",
-	"hermes": "Hermes", Self: "Radio Tower", Wizard: "Wizard",
+	"hermes": "Hermes", Self: "Radio Tower",
 }
 
+// The leader is the one person who signs in (desk id "wizard" in the API).
+// Their name is shown everywhere: set it like FAITH's admin name, with
+// RADIO_OWNER_NAME or on the Rooms page. It defaults to "Wizard".
+var ownerName atomic.Value
+
+// Owner is the leader's name as people see it.
+func Owner() string {
+	if s, _ := ownerName.Load().(string); s != "" {
+		return s
+	}
+	return "Wizard"
+}
+
+func setOwner(name string) { ownerName.Store(strings.TrimSpace(name)) }
+
+// fill puts the leader's name into a built-in room's title or note.
+func fill(s string) string { return strings.ReplaceAll(s, "{owner}", Owner()) }
+
 func Title(desk string) string {
+	if desk == Wizard {
+		return Owner()
+	}
 	if t, ok := DeskTitle[desk]; ok {
 		return t
 	}
@@ -219,7 +241,7 @@ func LoadHouse(ctx context.Context, db *store.DB) (*House, error) {
 func (h *House) Plan() HousePlan {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-	p := HousePlan{Rooms: append([]Room(nil), h.rooms...), Seats: map[string]Seats{}}
+	p := HousePlan{Rooms: filled(h.rooms), Seats: map[string]Seats{}}
 	for _, d := range Desks {
 		a, _ := h.accessLocked(d)
 		p.Seats[d] = seatsOf(a, h.rooms)
@@ -299,11 +321,18 @@ func cleanPlan(p HousePlan) (HousePlan, error) {
 			return out, fmt.Errorf("%s: the icon is one emoji", r.Name)
 		}
 		if b, isBuiltin := byName[r.Name]; isBuiltin {
+			// Unchanged built-in words keep the {owner} slot, so a new name shows everywhere.
+			if r.Title == fill(b.Title) {
+				r.Title = b.Title
+			}
+			if r.About == fill(b.About) {
+				r.About = b.About
+			}
 			r.Builtin, r.Rank, r.Scrub, r.Archived = true, b.Rank, b.Scrub, false
 		} else {
 			r.Builtin = false
 			if r.Rank < ForWizard || r.Rank > ForFamily {
-				return out, fmt.Errorf("%s: who the room is for must be Wizard (1), the assistants (2) or the family (3)", r.Name)
+				return out, fmt.Errorf("%s: who the room is for must be the leader only (1), the assistants (2) or the family (3)", r.Name)
 			}
 			if r.Rank == ForFamily {
 				r.Scrub = true
@@ -380,10 +409,19 @@ func (h *House) List() []Room {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	var out []Room
-	for _, r := range h.rooms {
+	for _, r := range filled(h.rooms) {
 		if !r.Archived {
 			out = append(out, r)
 		}
+	}
+	return out
+}
+
+func filled(rooms []Room) []Room {
+	out := make([]Room, len(rooms))
+	for i, r := range rooms {
+		r.Title, r.About = fill(r.Title), fill(r.About)
+		out[i] = r
 	}
 	return out
 }
@@ -398,6 +436,7 @@ func (h *House) Room(name string) (Room, bool) {
 func (h *House) roomLocked(name string) (Room, bool) {
 	for _, r := range h.rooms {
 		if r.Name == name && !r.Archived {
+			r.Title, r.About = fill(r.Title), fill(r.About)
 			return r, true
 		}
 	}
