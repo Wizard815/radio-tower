@@ -385,6 +385,9 @@ func (t *Tower) say(ctx context.Context, desk string, in In) {
 // Tagged fills in each post's tags. Times are read against the post's own
 // time, so "tomorrow" means the day after it was written.
 func (t *Tower) Tagged(ps []store.Post) []store.Post {
+	if ps == nil {
+		ps = []store.Post{} // JSON [] not null: the page reads .length (state.held, empty rooms)
+	}
 	for i := range ps {
 		ps[i].Tags = tags.Find(ps[i].Text, t.Cfg.Tags, time.Unix(ps[i].Created, 0), t.Cfg.Location)
 	}
