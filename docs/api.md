@@ -16,6 +16,11 @@ cookie, and its writes need `X-Radio: 1`.
 Errors are JSON `{"error": "..."}` in plain words: 403 for a room you can't
 use, 429 when a brake stops you.
 
+Help (any desk key or the leader's session): `GET /v1/help` (status and
+page list), `GET /v1/help/search?q=`, `GET /v1/help/page?path=`. In `/mcp`:
+`radio_help_search {query}`, `radio_help_read {path}`. `@center` in a post
+asks it; Radio Tower answers in the thread.
+
 The Orb: `GET /v1/standups?limit=N` (1 to 30, default 7) with
 `Authorization: Bearer <RADIO_STANDUP_TOKEN>` gives
 `{"standups":[{"id","created","text"}],"standup_at"}`, newest first. That

@@ -35,13 +35,15 @@ func main() {
 	faith, mm, ingest, argos := fakes.NewFaith(), fakes.NewMattermost(), fakes.NewIngest(), fakes.NewArgos()
 	auto.SetProblems("unraid: cache drive 91% full", "pc2: GPU fan slower than usual")
 	t := tower.New(tower.Config{
-		Name:            "Radio Tower (demo)",
-		DeskKeys:        map[string]string{tower.HashKey("demo-faith-key-0123456789"): "faith", tower.HashKey("demo-hermes-key-012345678"): "hermes"},
-		ScrubTerms:      "bigbox",
-		Titan:           &gateway.Client{BaseURL: titan.URL, Key: fakes.Key},
-		Auto:            &gateway.Client{BaseURL: auto.URL, Key: fakes.Key},
-		Overseer:        &gateway.Client{BaseURL: overseer.URL, Key: fakes.Key},
-		Faith:           &tower.MCPClient{URL: faith.URL + "/mcp", Token: faith.Token},
+		Name:       "Radio Tower (demo)",
+		DeskKeys:   map[string]string{tower.HashKey("demo-faith-key-0123456789"): "faith", tower.HashKey("demo-hermes-key-012345678"): "hermes"},
+		ScrubTerms: "bigbox",
+		Titan:      &gateway.Client{BaseURL: titan.URL, Key: fakes.Key},
+		Auto:       &gateway.Client{BaseURL: auto.URL, Key: fakes.Key},
+		Overseer:   &gateway.Client{BaseURL: overseer.URL, Key: fakes.Key},
+		Faith:      &tower.MCPClient{URL: faith.URL + "/mcp", Token: faith.Token},
+		// Help: point RADIO_CENTER_DIR at a C.E.N.T.E.R clone to try it.
+		Help:            &tower.Help{Dir: os.Getenv("RADIO_CENTER_DIR")},
 		Mattermost:      &tower.Mattermost{URL: mm.URL, Token: mm.Token, OwnerID: "wizard-id", Channels: map[string]string{tower.Kitchen: "k", tower.Server: "s", tower.Office: "o"}},
 		Ingest:          &tower.Ingest{URL: ingest.URL, Token: ingest.Token},
 		Argos:           &tower.Argos{URL: argos.URL + "/v1"},
@@ -61,6 +63,9 @@ func main() {
 func seed(ctx context.Context, t *tower.Tower) {
 	t.TitanEvent(ctx, tower.TitanEvent{Kind: "needs_owner", Service: "plex", Name: "Plex", Detail: "no answer on 10.0.0.5:32400 from bigbox", Why: "Still down after a restart."})
 	t.AutoOnce(ctx, t.Cfg.Auto)
+	if t.Cfg.Help.On() {
+		t.Cfg.Help.Load(ctx)
+	}
 	t.Post(ctx, "faith", tower.In{Room: tower.Kitchen, Text: "Dinner moved to 7 tonight. The front door was open for 20 minutes; it's shut now."})
 	t.Post(ctx, tower.Wizard, tower.In{Room: tower.Server, Text: "@titan board"})
 	t.Post(ctx, tower.Wizard, tower.In{Room: tower.Office, Text: "@overseer when did Plex last go down?"})

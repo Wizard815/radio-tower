@@ -110,6 +110,7 @@ func main() {
 	go t.WatchAuto(ctx)
 	go t.WatchMattermost(ctx, 0)
 	go t.WatchStandup(ctx)
+	go cfg.Help.Watch(ctx, 0, func(err error) { logger.Warn("C.E.N.T.E.R help", "err", err) })
 
 	addr := env("RADIO_ADDR", ":8170")
 	srv := &http.Server{Addr: addr, Handler: t.Handler(), ReadHeaderTimeout: 10 * time.Second}
@@ -170,6 +171,7 @@ func config() (tower.Config, error) {
 	}
 	c.Titan, c.Auto, c.Overseer = gw("TITAN"), gw("AUTO"), gw("OVERSEER")
 	c.Faith = &tower.MCPClient{URL: env("RADIO_FAITH_URL", ""), Token: secret("RADIO_FAITH_TOKEN")}
+	c.Help = &tower.Help{Dir: env("RADIO_CENTER_DIR", ""), Archive: env("RADIO_CENTER_URL", "")}
 	c.Wiki = &tower.MCPClient{URL: env("RADIO_WIKI_URL", ""), Token: secret("RADIO_WIKI_TOKEN")}
 	c.WikiHousehold = env("RADIO_WIKI_HOUSEHOLD", "") == "on"
 	c.StandupTokens = map[string]bool{}

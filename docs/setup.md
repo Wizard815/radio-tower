@@ -91,6 +91,23 @@ used here.
 
 If the wiki is down, the stand-up still posts; the log says what failed.
 
+## C.E.N.T.E.R (built-in help)
+
+C.E.N.T.E.R is the public wiki on how the apps connect. Radio Tower keeps a
+read-only copy as help:
+
+- `RADIO_CENTER_DIR=/center` with a clone mounted read-only, or
+- `RADIO_CENTER_URL=https://codeload.github.com/Wizard815/C.E.N.T.E.R/tar.gz/refs/heads/main`
+  (or your Forgejo mirror's `/archive/main.tar.gz`), fetched at start and
+  every 6 hours. If a fetch fails, the last copy stays.
+
+Then: **❓ Help** on the page (search and read), `@center <question>` in any
+room (with Model calls on, the house manager answers from the best pages and
+names them; off, it lists the pages), and `radio_help_search` /
+`radio_help_read` in `/mcp` and `GET /v1/help`, `/v1/help/search?q=`,
+`/v1/help/page?path=` for every desk. Only `.md` files are read; nothing is
+ever written back.
+
 ## The Orb
 
 1. `docker exec radio-tower radio-tower key orb` and put the result in

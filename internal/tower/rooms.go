@@ -114,7 +114,7 @@ func defaultSeat(desk string, r Room) (read, post bool) {
 // DeskTitle is how a desk is written for people.
 var DeskTitle = map[string]string{
 	"faith": "FAITH", "titan": "T.I.T.A.N", "auto": "A.U.T.O", "overseer": "Overseer",
-	"hermes": "Hermes", Self: "Radio Tower",
+	"hermes": "Hermes", Self: "Radio Tower", "center": "C.E.N.T.E.R",
 }
 
 // The leader is the one person who signs in (desk id "wizard" in the API).

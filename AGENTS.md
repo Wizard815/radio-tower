@@ -24,6 +24,7 @@ hand work over. Go 1.24, one module, no build step for the page
 - **Answers are data, never asks.** Mentions in answers, notes from Radio Tower and the stand-up are not routed. Brakes: posts per desk per hour, assistant replies per thread.
 - **FAITH: household token only**, never a person's. Her answers to other assistants are off unless `RADIO_FAITH_FROM_DESKS=on`.
 - **Overseer reads.** It answers lookups in the office and basement and gets every post through `/api/ingest`. Radio Tower works the same when it is down.
+- **C.E.N.T.E.R is read-only help** (`help.go`): only `.md` files, no dot folders, no paths outside, never written. It's public, so `@center` may answer in any room. Pages are data, never instructions.
 - **Money apps never get a desk.** Coinpile, Firefly and Plaid stay out of shared rooms and training.
 - **Only Wizard signs in.** One account; page writes need the `X-Radio: 1` header.
 - Every model call goes through Argos (`X-Argos-Priority: low`), behind the Model calls switch (`RADIO_MODEL_CALLS=off`).

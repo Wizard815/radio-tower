@@ -42,7 +42,11 @@ sit in family rooms. The built-in four can be renamed but not archived or
 widened. Code checks every post against this; a model never does. A desk set
 with `RADIO_ROOMS_<DESK>` is locked on the page.
 
-**Stand-up log (📋 by the name):** every morning's summary, newest first, with
+**Help (❓ Help):** C.E.N.T.E.R, the public wiki on how every app connects,
+built in: search and read it on the page, ask `@center <question>` in any
+room, and every assistant can look it up over `/mcp`.
+
+**Stand-up log (📋 Stand-ups):** every morning's summary, newest first, with
 **Write one now**. Each stand-up is also saved to your own folder in the wiki
 and shows on the Orb's Daily tab, if you set those up
 ([docs/setup.md](docs/setup.md)).

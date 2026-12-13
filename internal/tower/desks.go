@@ -26,6 +26,16 @@ func (t *Tower) answer(ctx context.Context, ask store.Post, desk string) {
 	note := func(text string) {
 		t.say(ctx, Self, In{Room: ask.Room, Thread: thread, Kind: KindNote, Text: text})
 	}
+	if desk == "center" {
+		// C.E.N.T.E.R is public help: Radio Tower answers from it in any room.
+		text, why := t.answerCenter(ctx, strings.TrimSpace(mentionRe.ReplaceAllString(" "+ask.Text, " ")))
+		if text == "" {
+			note(why)
+			return
+		}
+		t.say(ctx, Self, In{Room: ask.Room, Thread: thread, Kind: KindAnswer, Text: clip(text, t.Cfg.MaxText-200), Ref: "center"})
+		return
+	}
 	acc, _ := t.House.Access(desk)
 	if !acc.CanPost(ask.Room) {
 		note(fmt.Sprintf("%s doesn't answer in the %s. Ask in %s.", Title(desk), t.House.RoomTitle(ask.Room), t.House.roomWords(t.House.PostRooms(acc))))

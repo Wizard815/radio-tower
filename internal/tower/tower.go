@@ -54,6 +54,9 @@ type Config struct {
 	// becomes a source in his private folder. WikiHousehold also logs family
 	// room news in the household's daily note (household/ is tracked in the
 	// vault's public git repo, so it is off unless Wizard turns it on).
+	// Help is C.E.N.T.E.R, read-only built-in help (@center, the Help view, radio_help_*).
+	Help *Help
+
 	Wiki          *MCPClient
 	WikiHousehold bool
 	// StandupTokens: sha256 hex of read tokens for GET /v1/standups (the Orb).
@@ -346,7 +349,7 @@ func (t *Tower) SetModels(ctx context.Context, on bool) error {
 	return t.DB.SetSetting(ctx, "model_calls", v)
 }
 
-var mentionRe = regexp.MustCompile(`(?i)(?:^|[^\w@])@(faith|titan|auto|overseer)\b`)
+var mentionRe = regexp.MustCompile(`(?i)(?:^|[^\w@])@(faith|titan|auto|overseer|center)\b`)
 
 // Mentions lists the desks a text calls, once each, in order.
 func Mentions(text string) []string {
