@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/wizard815/radiotower/internal/tags"
 	"log/slog"
 	"regexp"
 	"strings"
@@ -68,7 +69,10 @@ type Config struct {
 	AutoEvery       time.Duration
 	StandupAt       string // "08:00", local time; "" = no stand-up
 	Location        *time.Location
-	Log             *slog.Logger
+	// Tags: the apps and places [[plex]] and #kitchen point at
+	// (RADIO_TAG_APPS, RADIO_TAG_PLACES, on top of tags.HouseApps).
+	Tags tags.Vocab
+	Log  *slog.Logger
 }
 
 type Tower struct {
@@ -373,4 +377,34 @@ func (t *Tower) say(ctx context.Context, desk string, in In) {
 		}
 		t.Cfg.Log.Warn("post", "desk", desk, "err", err)
 	}
+}
+
+// Tagged fills in each post's tags. Times are read against the post's own
+// time, so "tomorrow" means the day after it was written.
+func (t *Tower) Tagged(ps []store.Post) []store.Post {
+	for i := range ps {
+		ps[i].Tags = tags.Find(ps[i].Text, t.Cfg.Tags, time.Unix(ps[i].Created, 0), t.Cfg.Location)
+	}
+	return ps
+}
+
+// TagFilter keeps the posts with a tag: "plex", "[[Plex]]", "#kitchen" or
+// "dinner" (an event). "" keeps them all.
+func TagFilter(ps []store.Post, want string) []store.Post {
+	want = strings.TrimSpace(want)
+	want = strings.TrimSuffix(strings.TrimPrefix(want, "[["), "]]")
+	want = strings.Trim(strings.TrimLeft(want, "#@"), `"'`)
+	if want == "" {
+		return ps
+	}
+	out := []store.Post{}
+	for _, p := range ps {
+		for _, k := range []string{tags.App, tags.Link, tags.Place, tags.Topic, tags.Event, tags.Mention} {
+			if tags.Has(p.Tags, k, want) {
+				out = append(out, p)
+				break
+			}
+		}
+	}
+	return out
 }

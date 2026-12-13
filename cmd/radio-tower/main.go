@@ -10,6 +10,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"github.com/wizard815/radiotower/internal/tags"
 	"log"
 	"log/slog"
 	"net/http"
@@ -136,6 +137,10 @@ func config() (tower.Config, error) {
 		ModelsOff:       strings.EqualFold(env("RADIO_MODEL_CALLS", ""), "off"),
 		TitanHookSecret: secret("RADIO_TITAN_HOOK_SECRET"),
 		StandupAt:       env("RADIO_STANDUP_AT", "08:00"),
+	}
+	c.Tags = tags.Vocab{
+		Apps:   tags.Merge(tags.HouseApps, tags.ParseList(env("RADIO_TAG_APPS", ""))),
+		Places: tags.ParseList(env("RADIO_TAG_PLACES", "")),
 	}
 	if c.StandupAt == "off" {
 		c.StandupAt = ""

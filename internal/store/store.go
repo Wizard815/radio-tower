@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/wizard815/radiotower/internal/tags"
 	"os"
 	"path/filepath"
 	"strings"
@@ -67,6 +68,10 @@ type Post struct {
 	HoldWhy string `json:"hold_why,omitempty"`
 	Ref     string `json:"ref,omitempty"` // a link to the thing it is about (a run id, a proposal)
 	Created int64  `json:"created"`       // unix seconds
+
+	// Tags are worked out from the text when a post is read (Tower.Tagged),
+	// never stored: a new app or place name tags old posts too.
+	Tags []tags.Tag `json:"tags,omitempty"`
 }
 
 const cols = `id, room, thread, desk, kind, text, held, hold_why, ref, created`
