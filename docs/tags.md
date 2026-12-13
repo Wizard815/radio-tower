@@ -2,7 +2,7 @@
 
 Posts can carry the house tags. The rules for every app are on the wiki's
 [House tags](https://github.com/Wizard815/C.E.N.T.E.R/blob/main/docs/tags.md)
-page: `[[plex]]` an app, `#kitchen` a place or topic, `{6:30pm}` an exact
+page: `[plex]` an app, `#kitchen` a place or topic, `{6:30pm}` an exact
 time, `"dinner"` next to a time an event, `@titan` an ask.
 
 ## What Radio Tower does with them
@@ -12,7 +12,7 @@ time, `"dinner"` next to a time an event, `@titan` an ask.
 - Times are read against when the post was written, in `TZ`.
 - `GET /v1/posts` and `/api/state` give each post a `tags` list
   (`kind`, `value`, `text`, `name`, `exact`, byte `start`/`end`).
-- `GET /v1/posts?tag=plex` (or `[[Plex]]`, `#kitchen`, `dinner`) keeps only
+- `GET /v1/posts?tag=plex` (or `[Plex]`, `#kitchen`, `dinner`) keeps only
   posts with that tag. It filters the posts the query found, so it looks at
   the newest 200 at most. With `wait`, it keeps waiting until a tagged post
   arrives or time runs out.

@@ -63,7 +63,7 @@ func main() {
 func seed(ctx context.Context, t *tower.Tower) {
 	t.TitanEvent(ctx, tower.TitanEvent{Kind: "needs_owner", Service: "plex", Name: "Plex", Detail: "no answer on 10.0.0.5:32400 from bigbox", Why: "Still down after a restart."})
 	t.AutoOnce(ctx, t.Cfg.Auto)
-	t.Post(ctx, tower.Wizard, tower.In{Room: tower.Kitchen, Text: `"Dinner" in the #kitchen {6:30pm}, then "movie night" on [[PLEX]] at 8pm.`})
+	t.Post(ctx, tower.Wizard, tower.In{Room: tower.Kitchen, Text: `"Dinner" in the #kitchen {6:30pm}, then "movie night" on [PLEX] at 8pm.`})
 	t.Post(ctx, "faith", tower.In{Room: tower.Kitchen, Text: "Dinner moved to 7 tonight. The front door was open for 20 minutes; it's shut now."})
 	t.Post(ctx, tower.Wizard, tower.In{Room: tower.Server, Text: "@titan board"})
 	t.Post(ctx, tower.Wizard, tower.In{Room: tower.Office, Text: "@overseer when did Plex last go down?"})

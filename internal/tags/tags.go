@@ -2,7 +2,8 @@
 // same in every app that reads them (docs/tags.md; the cases in
 // testdata/cases.json are shared with FAITH's copy):
 //
-//	[[plex]] [[PLEX]]   an app or service (any case); an unknown name is a link
+//	[plex] [PLEX]       an app or service (any case), or a place; only names the lists know
+//	[[Some Note]]       the same, and an unknown name is a link (wiki style)
 //	#kitchen            a place when the place list has it, else a topic
 //	{6:30pm}            an exact time; the app works out the date and zone
 //	at 6:30pm, 7pm, tomorrow 6pm   plain-word times, found too
@@ -167,9 +168,11 @@ func lookup(list []Entry, s string) (Entry, bool) {
 }
 
 var (
-	codeRe    = regexp.MustCompile("`[^`\n]*`")
-	urlRe     = regexp.MustCompile(`(?i)\b(?:https?|ftp)://\S+|\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+`)
-	wikiRe    = regexp.MustCompile(`\[\[([^\[\]\n|]{1,80})(?:\|[^\[\]\n]{0,80})?\]\]`)
+	codeRe = regexp.MustCompile("`[^`\n]*`")
+	urlRe  = regexp.MustCompile(`(?i)\b(?:https?|ftp)://\S+|\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+`)
+	wikiRe = regexp.MustCompile(`\[\[([^\[\]\n|]{1,80})(?:\|[^\[\]\n]{0,80})?\]\]`)
+	// [plex]: not [[, not a markdown link [text](url) or [text][ref].
+	squareRe  = regexp.MustCompile(`(?:^|[^\[\]])\[([A-Za-z][^\[\]\n]{0,59})\](?:$|[^\[\]\(])`)
 	braceRe   = regexp.MustCompile(`\{([^{}\n]{1,40})\}`)
 	braceOK   = regexp.MustCompile(`^[\w\s:.,/-]+$`)
 	hashRe    = regexp.MustCompile(`(?:^|[^\w&#/])(#([A-Za-z][\w-]{0,40}))`)
@@ -214,6 +217,20 @@ func Find(text string, v Vocab, now time.Time, loc *time.Location) []Tag {
 		if t.Value != "" {
 			add(t)
 		}
+	}
+	// [plex]: single brackets are common in plain writing ([sic], [INFO],
+	// [x]), so only names the lists know are tags.
+	for _, m := range squareRe.FindAllSubmatchIndex(work, -1) {
+		name := strings.TrimSpace(text[m[2]:m[3]])
+		t := Tag{Start: m[2] - 1, End: m[3] + 1}
+		if e, ok := lookup(v.Apps, name); ok {
+			t.Kind, t.Value, t.Name = App, e.ID, e.Name
+		} else if e, ok := lookup(v.Places, name); ok {
+			t.Kind, t.Value, t.Name = Place, e.ID, e.Name
+		} else {
+			continue
+		}
+		add(t)
 	}
 	for _, m := range braceRe.FindAllSubmatchIndex(work, -1) {
 		in := text[m[2]:m[3]]

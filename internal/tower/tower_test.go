@@ -983,7 +983,7 @@ func TestHTTP_Tags(t *testing.T) {
 	}
 	faith := "faith-key-0123456789abcdef"
 	call(faith, "radio_post", map[string]any{"room": "kitchen", "text": `"dinner" in the #kitchen {6:30pm}`})
-	call(faith, "radio_post", map[string]any{"room": "kitchen", "text": "[[PLEX]] is slow tonight, movie at 8pm"})
+	call(faith, "radio_post", map[string]any{"room": "kitchen", "text": "[PLEX] is slow tonight, movie at 8pm"})
 	w.T.Wait()
 	r := do(t, h, "GET", "/v1/posts?room=kitchen", "titan-key-0123456789abcdef", nil)
 	var got struct{ Posts []store.Post }
