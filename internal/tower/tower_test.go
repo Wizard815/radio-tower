@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/wizard815/radiotower/internal/tags"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -967,5 +968,69 @@ func TestTower_LeaderNameShowsEverywhere(t *testing.T) {
 	// It's kept: a restart reads it back.
 	if New(Config{}, w.T.DB); Owner() != "Alex" {
 		t.Fatalf("after restart: %q", Owner())
+	}
+}
+
+// Tags come back on every read, survive the kitchen scrub, and filter.
+func TestHTTP_Tags(t *testing.T) {
+	w := newWorld(t, func(c *Config) {
+		c.Tags = tags.Vocab{Apps: tags.HouseApps, Places: tags.ParseList("Kitchen, Living Room")}
+	})
+	h := w.T.Handler()
+	call := func(key, tool string, args map[string]any) string {
+		r := do(t, h, "POST", "/mcp", key, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": tool, "arguments": args}})
+		return r.Body.String()
+	}
+	faith := "faith-key-0123456789abcdef"
+	call(faith, "radio_post", map[string]any{"room": "kitchen", "text": `"dinner" in the #kitchen {6:30pm}`})
+	call(faith, "radio_post", map[string]any{"room": "kitchen", "text": "[PLEX] is slow tonight, movie at 8pm"})
+	w.T.Wait()
+	r := do(t, h, "GET", "/v1/posts?room=kitchen", "titan-key-0123456789abcdef", nil)
+	var got struct{ Posts []store.Post }
+	json.Unmarshal(r.Body.Bytes(), &got)
+	if len(got.Posts) != 2 {
+		t.Fatalf("posts: %s", r.Body)
+	}
+	var dinner store.Post
+	for _, p := range got.Posts {
+		if strings.Contains(p.Text, "dinner") {
+			dinner = p
+		}
+	}
+	if !tags.Has(dinner.Tags, tags.Event, "dinner") || !tags.Has(dinner.Tags, tags.Place, "kitchen") || len(dinner.Tags) != 3 {
+		t.Fatalf("dinner tags after the scrub: %q %+v", dinner.Text, dinner.Tags)
+	}
+	r = do(t, h, "GET", "/v1/posts?room=kitchen&tag=[[Plex]]", "titan-key-0123456789abcdef", nil)
+	json.Unmarshal(r.Body.Bytes(), &got)
+	if len(got.Posts) != 1 || !strings.Contains(got.Posts[0].Text, "PLEX") {
+		t.Fatalf("tag filter: %s", r.Body)
+	}
+	s := call("titan-key-0123456789abcdef", "radio_read", map[string]any{"room": "kitchen", "tag": "#kitchen"})
+	if !strings.Contains(s, "Tags: event") || !strings.Contains(s, "marked exact") || strings.Contains(s, "PLEX") {
+		t.Fatalf("mcp read with tag: %s", s)
+	}
+	if s := call("titan-key-0123456789abcdef", "radio_read", map[string]any{"room": "kitchen", "tag": "argos"}); !strings.Contains(s, "Nothing tagged argos") {
+		t.Fatalf("no match: %s", s)
+	}
+}
+
+// A long poll with a tag waits past posts without it.
+func TestHTTP_TagLongPoll(t *testing.T) {
+	w := newWorld(t)
+	h := w.T.Handler()
+	key := "titan-key-0123456789abcdef"
+	w.T.Post(context.Background(), "faith", In{Room: "kitchen", Text: "nothing tagged"})
+	w.T.Wait()
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		w.T.Post(context.Background(), "faith", In{Room: "kitchen", Text: "still nothing"})
+		time.Sleep(300 * time.Millisecond)
+		w.T.Post(context.Background(), "faith", In{Room: "kitchen", Text: "[[plex]] is back"})
+	}()
+	r := do(t, h, "GET", "/v1/posts?room=kitchen&after=0&tag=plex&wait=5", key, nil)
+	var got struct{ Posts []store.Post }
+	json.Unmarshal(r.Body.Bytes(), &got)
+	if len(got.Posts) != 1 || got.Posts[0].Text != "[[plex]] is back" {
+		t.Fatalf("long poll with a tag: %s", r.Body)
 	}
 }

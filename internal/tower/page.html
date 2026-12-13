@@ -98,6 +98,7 @@ button{cursor:pointer}
 .body{white-space:pre-wrap;word-break:break-word}
 .body .at{background:color-mix(in srgb,var(--accent) 20%,transparent);color:var(--ink);border-radius:4px;padding:0 3px;font-weight:600}
 .body .mask{background:var(--chip);color:var(--quiet);border-radius:4px;padding:0 4px;font-size:.9em}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;padding:0;list-style:none}.tags li{font-size:12px;color:var(--ink);background:var(--chip);border-radius:6px;padding:1px 6px}.tags b{font-weight:600;color:var(--quiet);margin-right:3px}
 .ref{display:inline-block;margin-top:4px;font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--quiet);background:var(--chip);border-radius:6px;padding:1px 6px}
 .acts{position:absolute;right:16px;top:-14px;display:none;gap:2px;background:var(--pane);border:1px solid var(--line);border-radius:8px;padding:2px;box-shadow:var(--shadow)}
 .msg:hover .acts,.msg:focus-within .acts{display:flex}
@@ -305,6 +306,10 @@ const time=s=>new Date(s*1000).toLocaleTimeString([],{hour:"numeric",minute:"2-d
 const dayOf=s=>{const d=new Date(s*1000),t=new Date();const y=new Date();y.setDate(t.getDate()-1);
   if(d.toDateString()===t.toDateString())return"Today";if(d.toDateString()===y.toDateString())return"Yesterday";
   return d.toLocaleDateString([],{weekday:"long",month:"long",day:"numeric"})};
+const TAGWORD={app:"App",link:"Page",place:"Place",topic:"Topic",time:"Time",event:"Event"};
+function tagsHTML(ts){ts=(ts||[]).filter(t=>TAGWORD[t.kind]);if(!ts.length)return"";
+  return `<ul class="tags" aria-label="Tags">${ts.map(t=>{let v=t.name||t.value;if(t.kind==="time"){v=!t.value?t.text:t.value.length===10?new Date(t.value+"T12:00").toLocaleDateString([], {weekday:"short",month:"short",day:"numeric"}):new Date(t.value).toLocaleString([], {weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}
+    return `<li title="${esc(t.text)}"><b>${TAGWORD[t.kind]}</b>${esc(v)}</li>`}).join("")}</ul>`}
 function bodyHTML(t){return esc(t).replace(/(^|[^\w@])@(faith|titan|auto|overseer)\b/gi,'$1<span class="at">@$2</span>').replace(/\[(address|host|path|port|link|secret|email|name)\]/g,'<span class="mask" title="hidden for the kitchen">$1</span>')}
 
 function unread(r){const ps=state.posts[r]||[];const last=seen[r]||0;return ps.filter(p=>p.id>last&&p.desk!=="wizard").length}
@@ -355,7 +360,7 @@ function render(jump){
       ${p.thread?`<div class="quote">↪ <b>${esc(parent?title(parent.desk):"#"+p.thread)}</b><span>${esc(parent?parent.text:"an earlier message")}</span></div>`:""}
       <div class="av" style="background:var(--d-${esc(p.desk)},#888)" aria-hidden="true">${esc(initials(p.desk))}</div><div class="content">
       ${cont?"":`<div class="head"><span class="who" style="color:var(--d-${esc(p.desk)})">${esc(title(p.desk))}</span>${p.kind!=="news"&&p.kind!=="ask"?`<span class="kind ${esc(p.kind)}">${esc(p.kind==="standup"?"stand-up":p.kind)}</span>`:""}<time class="time" datetime="${new Date(p.created*1000).toISOString()}">${time(p.created)}</time></div>`}
-      <div class="body">${bodyHTML(p.text)}</div>${p.ref?`<span class="ref" title="what this is about">${esc(p.ref)}</span>`:""}
+      <div class="body">${bodyHTML(p.text)}</div>${tagsHTML(p.tags)}${p.ref?`<span class="ref" title="what this is about">${esc(p.ref)}</span>`:""}
       </div><div class="acts"><button data-reply="${p.id}" aria-label="Reply to ${esc(title(p.desk))}">↪ Reply</button>
       ${fw.length?`<label class="sr" for="fw${p.id}">Pass this on to</label><select id="fw${p.id}" data-fw="${p.id}"><option value="">Pass on…</option>${fw.map(x=>`<option value="${x}">${esc(roomOf(x).title)}</option>`).join("")}</select>`:""}</div></article>`;
     prev=p;

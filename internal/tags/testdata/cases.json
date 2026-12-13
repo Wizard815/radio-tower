@@ -1,0 +1,398 @@
+{
+  "about": "Shared tag cases. The same file lives in every app that reads tags (Radio Tower internal/tags, FAITH server/test/tags-cases.json). Change it in all of them.",
+  "now": "2026-12-12T20:00:00-06:00",
+  "tz": "America/Chicago",
+  "apps": "Plex, Alexandria, T.I.T.A.N|titan, Home Assistant|ha",
+  "places": "Kitchen, Living Room, Garage",
+  "cases": [
+    {
+      "text": "Plex is down again, see [PLEX]",
+      "want": [
+        {
+          "kind": "app",
+          "value": "plex",
+          "text": "[PLEX]"
+        }
+      ]
+    },
+    {
+      "text": "[alexandria], [T.I.T.A.N] and [ha]",
+      "want": [
+        {
+          "kind": "app",
+          "value": "alexandria"
+        },
+        {
+          "kind": "app",
+          "value": "titan"
+        },
+        {
+          "kind": "app",
+          "value": "home-assistant"
+        }
+      ]
+    },
+    {
+      "text": "[Kitchen] lights are on",
+      "want": [
+        {
+          "kind": "place",
+          "value": "kitchen",
+          "text": "[Kitchen]"
+        }
+      ]
+    },
+    {
+      "text": "[sic] and [1] and [INFO] and [x] done, [ ] not yet",
+      "want": []
+    },
+    {
+      "text": "see [Plex](https://plex.tv) or [Plex][1]",
+      "want": []
+    },
+    {
+      "text": "the [address] and [host] were hidden",
+      "want": []
+    },
+    {
+      "text": "\"dinner\" in the [kitchen] {6:30pm}",
+      "want": [
+        {
+          "kind": "event",
+          "value": "dinner"
+        },
+        {
+          "kind": "place",
+          "value": "kitchen"
+        },
+        {
+          "kind": "time",
+          "value": "2026-12-12T18:30:00-06:00",
+          "exact": true
+        }
+      ]
+    },
+    {
+      "text": "Plex is down again, see [[PLEX]]",
+      "want": [
+        {
+          "kind": "app",
+          "value": "plex",
+          "text": "[[PLEX]]"
+        }
+      ]
+    },
+    {
+      "text": "[[alexandria]] and [[T.I.T.A.N]] and [[ha]]",
+      "want": [
+        {
+          "kind": "app",
+          "value": "alexandria"
+        },
+        {
+          "kind": "app",
+          "value": "titan"
+        },
+        {
+          "kind": "app",
+          "value": "home-assistant"
+        }
+      ]
+    },
+    {
+      "text": "read [[Some Note|the note]]",
+      "want": [
+        {
+          "kind": "link",
+          "value": "some-note"
+        }
+      ]
+    },
+    {
+      "text": "[[Kitchen]] lights are on",
+      "want": [
+        {
+          "kind": "place",
+          "value": "kitchen"
+        }
+      ]
+    },
+    {
+      "text": "for dinner at the #kitchen @faith",
+      "want": [
+        {
+          "kind": "place",
+          "value": "kitchen"
+        },
+        {
+          "kind": "mention",
+          "value": "faith"
+        }
+      ]
+    },
+    {
+      "text": "#backups ran fine",
+      "want": [
+        {
+          "kind": "topic",
+          "value": "backups"
+        }
+      ]
+    },
+    {
+      "text": "#living_room lamp",
+      "want": [
+        {
+          "kind": "place",
+          "value": "living-room"
+        }
+      ]
+    },
+    {
+      "text": "issue #12 is fixed",
+      "want": []
+    },
+    {
+      "text": "\"dinner\" #kitchen {6:30pm}",
+      "want": [
+        {
+          "kind": "event",
+          "value": "dinner",
+          "text": "\"dinner\""
+        },
+        {
+          "kind": "place",
+          "value": "kitchen"
+        },
+        {
+          "kind": "time",
+          "value": "2026-12-12T18:30:00-06:00",
+          "text": "{6:30pm}",
+          "exact": true
+        }
+      ]
+    },
+    {
+      "text": "'dinner' at 6:30pm tomorrow",
+      "want": [
+        {
+          "kind": "event",
+          "value": "dinner"
+        },
+        {
+          "kind": "time",
+          "value": "2026-12-13T18:30:00-06:00",
+          "text": "6:30pm tomorrow"
+        }
+      ]
+    },
+    {
+      "text": "it's 'movie night' at 7pm. Don't 'forget' the popcorn.",
+      "want": [
+        {
+          "kind": "event",
+          "value": "movie night"
+        },
+        {
+          "kind": "time",
+          "value": "2026-12-12T19:00:00-06:00",
+          "text": "7pm"
+        }
+      ]
+    },
+    {
+      "text": "He said \"hello\" to me.",
+      "want": []
+    },
+    {
+      "text": "{tomorrow 6pm}",
+      "want": [
+        {
+          "kind": "time",
+          "value": "2026-12-13T18:00:00-06:00",
+          "exact": true
+        }
+      ]
+    },
+    {
+      "text": "{tomorrow}",
+      "want": [
+        {
+          "kind": "time",
+          "value": "2026-12-13",
+          "exact": true
+        }
+      ]
+    },
+    {
+      "text": "{friday 7:30pm}",
+      "want": [
+        {
+          "kind": "time",
+          "value": "2026-12-18T19:30:00-06:00",
+          "exact": true
+        }
+      ]
+    },
+    {
+      "text": "{saturday}",
+      "want": [
+        {
+          "kind": "time",
+          "value": "2026-12-12",
+          "exact": true
+        }
+      ]
+    },
+    {
+      "text": "{next saturday}",
+      "want": [
+        {
+          "kind": "time",
+          "value": "2026-12-19",
+          "exact": true
+        }
+      ]
+    },
+    {
+      "text": "{noon}",
+      "want": [
+        {
+          "kind": "time",
+          "value": "2026-12-12T12:00:00-06:00",
+          "exact": true
+        }
+      ]
+    },
+    {
+      "text": "{18:30}",
+      "want": [
+        {
+          "kind": "time",
+          "value": "2026-12-12T18:30:00-06:00",
+          "exact": true
+        }
+      ]
+    },
+    {
+      "text": "{2026-12-24 5pm}",
+      "want": [
+        {
+          "kind": "time",
+          "value": "2026-12-24T17:00:00-06:00",
+          "exact": true
+        }
+      ]
+    },
+    {
+      "text": "{Dec 24th at 5 p.m.}",
+      "want": [
+        {
+          "kind": "time",
+          "value": "2026-12-24T17:00:00-06:00",
+          "exact": true
+        }
+      ]
+    },
+    {
+      "text": "{jan 2}",
+      "want": [
+        {
+          "kind": "time",
+          "value": "2027-01-02",
+          "exact": true
+        }
+      ]
+    },
+    {
+      "text": "{after dinner}",
+      "want": [
+        {
+          "kind": "time",
+          "value": "",
+          "text": "{after dinner}",
+          "exact": true
+        }
+      ]
+    },
+    {
+      "text": "config {\"a\": 1} here",
+      "want": []
+    },
+    {
+      "text": "Plex went down at 3pm",
+      "want": [
+        {
+          "kind": "time",
+          "value": "2026-12-12T15:00:00-06:00",
+          "text": "3pm"
+        }
+      ]
+    },
+    {
+      "text": "tonight at 7 we eat",
+      "want": [
+        {
+          "kind": "time",
+          "value": "2026-12-12T19:00:00-06:00",
+          "text": "tonight at 7"
+        }
+      ]
+    },
+    {
+      "text": "see you friday at 8:15 pm",
+      "want": [
+        {
+          "kind": "time",
+          "value": "2026-12-18T20:15:00-06:00",
+          "text": "friday at 8:15 pm"
+        }
+      ]
+    },
+    {
+      "text": "at noon tomorrow",
+      "want": [
+        {
+          "kind": "time",
+          "value": "2026-12-13T12:00:00-06:00",
+          "text": "noon tomorrow"
+        }
+      ]
+    },
+    {
+      "text": "ratio 16:9 and version 5:30",
+      "want": []
+    },
+    {
+      "text": "dinner @6:30pm",
+      "want": [
+        {
+          "kind": "time",
+          "value": "2026-12-12T18:30:00-06:00",
+          "text": "6:30pm"
+        }
+      ]
+    },
+    {
+      "text": "mail me@example.com or open https://example.org/page#top",
+      "want": []
+    },
+    {
+      "text": "use `#define` and `[[x]]` in code",
+      "want": []
+    },
+    {
+      "text": "@auto look pc1, cc @Titan",
+      "want": [
+        {
+          "kind": "mention",
+          "value": "auto"
+        },
+        {
+          "kind": "mention",
+          "value": "titan"
+        }
+      ]
+    }
+  ]
+}
