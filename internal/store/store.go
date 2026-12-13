@@ -110,6 +110,7 @@ type Query struct {
 	After     int64 // posts with a larger id
 	Since     int64 // unix seconds
 	Thread    int64
+	Kind      string
 	WithHeld  bool
 	OnlyHeld  bool
 	Limit     int
@@ -136,6 +137,10 @@ func (d *DB) List(ctx context.Context, q Query) ([]Post, error) {
 	if q.Thread > 0 {
 		where = append(where, "(id = ? OR thread = ?)")
 		args = append(args, q.Thread, q.Thread)
+	}
+	if q.Kind != "" {
+		where = append(where, "kind = ?")
+		args = append(args, q.Kind)
 	}
 	switch {
 	case q.OnlyHeld:

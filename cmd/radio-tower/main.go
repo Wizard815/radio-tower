@@ -99,6 +99,11 @@ func main() {
 	}
 	cfg.Log = logger
 	t := tower.New(cfg, db)
+	for _, desk := range cfg.DeskKeys {
+		if _, err := t.House.Access(desk); err != nil {
+			log.Fatalf("RADIO_ROOMS_%s: %v", strings.ToUpper(strings.ReplaceAll(desk, "-", "_")), err)
+		}
+	}
 
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -157,9 +162,6 @@ func config() (tower.Config, error) {
 		if len(strings.TrimSpace(v)) < 24 {
 			return c, fmt.Errorf("%s is shorter than 24 characters; make one with `radio-tower key %s`", k, desk)
 		}
-		if _, err := tower.AccessFor(desk); err != nil {
-			return c, fmt.Errorf("RADIO_ROOMS_%s: %v", strings.ToUpper(desk), err)
-		}
 		c.DeskKeys[tower.HashKey(strings.TrimSpace(v))] = desk
 	}
 	gw := func(app string) *gateway.Client {
@@ -170,9 +172,13 @@ func config() (tower.Config, error) {
 	c.Argos = &tower.Argos{URL: env("RADIO_ARGOS_URL", ""), Key: secret("RADIO_ARGOS_KEY"), Model: env("RADIO_MODEL", "radio")}
 	c.Ingest = &tower.Ingest{URL: env("RADIO_OVERSEER_INGEST_URL", env("RADIO_OVERSEER_URL", "")), Token: secret("RADIO_OVERSEER_INGEST_TOKEN")}
 	mm := &tower.Mattermost{URL: env("RADIO_MM_URL", ""), Token: secret("RADIO_MM_TOKEN"), OwnerID: env("RADIO_MM_OWNER_ID", ""), Channels: map[string]string{}}
-	for _, room := range []string{tower.Kitchen, tower.Server, tower.Office, tower.Basement} {
-		if ch := env("RADIO_MM_CHANNEL_"+strings.ToUpper(room), ""); ch != "" {
-			mm.Channels[room] = ch
+	// RADIO_MM_CHANNEL_<ROOM>: any room, built-in or added on the Rooms page
+	// (dashes in the room name become underscores).
+	for _, kv := range os.Environ() {
+		k, v, _ := strings.Cut(kv, "=")
+		if strings.HasPrefix(k, "RADIO_MM_CHANNEL_") && strings.TrimSpace(v) != "" {
+			room := strings.ToLower(strings.ReplaceAll(strings.TrimPrefix(k, "RADIO_MM_CHANNEL_"), "_", "-"))
+			mm.Channels[room] = strings.TrimSpace(v)
 		}
 	}
 	c.Mattermost = mm

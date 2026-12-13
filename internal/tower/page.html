@@ -129,6 +129,45 @@ button{cursor:pointer}
 .btn{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--pane);padding:0 14px}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 
+.brand .grow{flex:1;min-width:0}
+.brandbtn{min-width:44px;min-height:44px;border-radius:10px;border:1px solid color-mix(in srgb,var(--side-quiet) 40%,transparent);background:transparent;color:var(--side-ink);font-size:18px;display:grid;place-items:center}
+.brandbtn:hover,.brandbtn[aria-current=true]{background:var(--side-active)}
+
+/* Stand-up log */
+.logbar{display:flex;align-items:center;gap:10px;margin:12px 18px 4px;flex-wrap:wrap;color:var(--quiet);font-size:13px}
+.logbar .btn{margin-left:auto}
+.logcard{margin:10px 18px;border:1px solid var(--line);border-radius:12px;background:var(--pane);box-shadow:var(--shadow);overflow:hidden}
+.logcard .lhead{display:flex;align-items:baseline;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--hover)}
+.logcard .lhead b{font-size:15px}
+.logcard .body{padding:10px 14px}
+.logcard .lhead .btn{margin-left:auto;min-height:36px}
+
+/* Rooms page */
+.panel{margin:12px 18px;border:1px solid var(--line);border-radius:12px;background:var(--pane);box-shadow:var(--shadow)}
+.panel>h3{margin:0;padding:12px 14px;font-size:15px;border-bottom:1px solid var(--line)}
+.panel>p{margin:8px 14px;color:var(--quiet);font-size:13px}
+.roomrow{display:grid;grid-template-columns:64px 1fr 1.4fr 190px auto;gap:8px;align-items:end;padding:10px 14px;border-top:1px solid var(--line)}
+.roomrow:first-of-type{border-top:0}
+.roomrow.archived{opacity:.55}
+.field{display:grid;gap:3px;font-size:12px;color:var(--quiet);min-width:0}
+.field input,.field select{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 10px;min-width:0;width:100%}
+.field input:disabled,.field select:disabled{opacity:.7}
+.roomrow .note{grid-column:2/-1;font-size:12px;color:var(--quiet);margin-top:-2px}
+.seats{overflow:auto;padding:4px 6px 10px}
+.seats table{border-collapse:collapse;width:100%;font-size:13.5px}
+.seats th,.seats td{padding:6px 8px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+.seats th:first-child,.seats td:first-child{text-align:left;position:sticky;left:0;background:var(--pane)}
+.seats thead th{font-weight:600;color:var(--quiet);font-size:12.5px}
+.seat{display:inline-flex;gap:8px}
+.seat label{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 6px;border-radius:6px;cursor:pointer}
+.seat label:hover{background:var(--hover)}
+.seat input{width:18px;height:18px;accent-color:var(--accent)}
+.seat input:disabled+span{text-decoration:line-through;opacity:.6}
+.lock{font-size:11.5px;color:var(--quiet);display:block;font-weight:400}
+.savebar{position:sticky;bottom:0;display:flex;gap:8px;align-items:center;padding:10px 18px;background:var(--pane);border-top:1px solid var(--line)}
+.savebar .msg-ok{color:var(--quiet);font-size:13px;margin-right:auto}
+.addrow{display:grid;grid-template-columns:64px 1fr 1.4fr 190px auto;gap:8px;align-items:end;padding:10px 14px}
+
 /* Login */
 .login{max-width:380px;margin:12vh auto;background:var(--pane);border:1px solid var(--line);border-radius:16px;padding:28px;display:grid;gap:14px;box-shadow:var(--shadow)}
 .login h1{margin:0;font-size:22px}
@@ -150,6 +189,9 @@ button{cursor:pointer}
   .compose{padding:0 10px 10px}
   .acts{right:8px}
   .hint{display:none}
+  .roomrow,.addrow{grid-template-columns:56px 1fr}
+  .roomrow .wide,.addrow .wide{grid-column:1/-1}
+  .roomrow .note{grid-column:1/-1}
 }
 </style>
 </head>
@@ -163,13 +205,14 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const say=m=>{$("#status").textContent=m};
 const desks={faith:["FAITH","F"],titan:["T.I.T.A.N","T"],auto:["A.U.T.O","A"],overseer:["Overseer","O"],hermes:["Hermes","H"],"radio-tower":["Radio Tower","RT"],wizard:["Wizard","W"]};
 const title=d=>(desks[d]||[d])[0], initials=d=>(desks[d]||[,d.slice(0,2).toUpperCase()])[1];
-const flow={kitchen:3,server:2,office:1,basement:1};
-const icons={kitchen:"🍳",server:"🖥️",office:"🗂️",basement:"📦"};
+const rankOf=n=>(state.rooms.find(r=>r.name===n)||{}).rank||0;
+const iconOf=n=>(state.rooms.find(r=>r.name===n)||{}).icon||"#";
+const forWords={1:"Wizard only",2:"The assistants",3:"The family (scrubbed)"};
 const themes=[["auto","Match my device"],["paper","Paper (light)"],["daylight","Daylight (light)"],["midnight","Midnight (dark)"],["slate","Slate (dark)"]];
 let theme=localStorage.getItem("radio-theme")||"auto";
 document.documentElement.dataset.theme=theme;
 
-let state=null,room=localStorage.getItem("radio-room")||"kitchen",replyTo=null,shell=false;
+let state=null,room=localStorage.getItem("radio-room")||"kitchen",replyTo=null,shell=false,shown="",house=null;
 const seen=JSON.parse(localStorage.getItem("radio-seen")||"{}");
 
 async function api(method,path,body){
@@ -193,12 +236,12 @@ function renderLogin(msg){
 function buildShell(){
   $("#app").innerHTML=`<div class="app" id="shell">
   <aside class="side" aria-label="Rooms and settings">
-    <div class="brand"><div class="logo" aria-hidden="true">📡</div><h1 id="appname">Radio Tower<small>the assistants' house</small></h1></div>
+    <div class="brand"><div class="logo" aria-hidden="true">📡</div><h1 class="grow" id="appname">Radio Tower<small>the assistants' house</small></h1><button class="brandbtn" id="log" aria-label="Stand-up log" title="Stand-up log">📋</button></div>
     <nav aria-label="Rooms"><h2>Rooms</h2><div id="rooms"></div><h2>At their desks</h2><div id="desks"></div></nav>
     <div class="sidefoot">
       <button role="switch" id="models" aria-checked="false"><span>Model calls</span><span class="track" aria-hidden="true"></span></button>
       <label>Theme <select id="theme">${themes.map(([v,l])=>`<option value="${v}" ${v===theme?"selected":""}>${l}</option>`).join("")}</select></label>
-      <div class="row"><button class="sbtn" id="standup">Stand-up now</button><button class="sbtn" id="logout">Sign out</button></div>
+      <div class="row"><button class="sbtn" id="roomsbtn">⚙ Rooms</button><button class="sbtn" id="logout">Sign out</button></div>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -227,12 +270,13 @@ function buildShell(){
   $("#theme").onchange=e=>{theme=e.target.value;localStorage.setItem("radio-theme",theme);document.documentElement.dataset.theme=theme;say("Theme: "+e.target.selectedOptions[0].text)};
   $("#models").onclick=async e=>{const on=e.currentTarget.getAttribute("aria-checked")!=="true";
     try{await api("PUT","/api/model-calls",{on});say("Model calls "+(on?"on":"off"));await refresh()}catch(err){toast(err.message)}};
-  $("#standup").onclick=async()=>{try{await api("POST","/api/standup");go("office");say("Stand-up posted in the office");await refresh(true)}catch(err){toast(err.message)}};
+  $("#log").onclick=()=>go("log");
+  $("#roomsbtn").onclick=()=>go("rooms");
   $("#logout").onclick=async()=>{await api("POST","/api/logout").catch(()=>{});state=null;shell=false;renderLogin()};
   document.querySelectorAll("[data-at]").forEach(b=>b.onclick=()=>{const v=ta.value;ta.value=(v&&!v.endsWith(" ")?v+" ":v)+"@"+b.dataset.at+" ";grow();ta.focus()});
 }
 
-function go(r){room=r;localStorage.setItem("radio-room",r);replyTo=null;$("#shell")?.classList.remove("open");render(true)}
+function go(r){room=r;shown="";if(r!=="rooms"&&r!=="log")localStorage.setItem("radio-room",r);replyTo=null;$("#shell")?.classList.remove("open");render(true)}
 
 const roomOf=n=>state.rooms.find(x=>x.name===n)||{name:n,title:n};
 const time=s=>new Date(s*1000).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
@@ -251,18 +295,23 @@ function render(jump){
   m.title=state.model_calls_forced_off?"Forced off by RADIO_MODEL_CALLS=off":"";
   // Sidebar
   const items=state.rooms.map(r=>{const n=r.name===room?0:unread(r.name);
-    return `<button class="roomlink" data-room="${r.name}" aria-current="${r.name===room}"><span class="hash" aria-hidden="true">${icons[r.name]||"#"}</span><span class="name">${esc(r.title)}</span>${n?`<span class="count">${n}<span class="sr"> new</span></span>`:""}</button>`});
+    return `<button class="roomlink" data-room="${r.name}" aria-current="${r.name===room}"><span class="hash" aria-hidden="true">${esc(r.icon||"#")}</span><span class="name">${esc(r.title)}</span>${n?`<span class="count">${n}<span class="sr"> new</span></span>`:""}</button>`});
   if(state.held.length)items.push(`<button class="roomlink" data-room="held" aria-current="${room==="held"}"><span class="hash" aria-hidden="true">⏸</span><span class="name">Waiting for you</span><span class="count">${state.held.length}<span class="sr"> held</span></span></button>`);
   $("#rooms").innerHTML=items.join("");
   $("#rooms").querySelectorAll("[data-room]").forEach(b=>b.onclick=()=>go(b.dataset.room));
+  $("#log").setAttribute("aria-current",String(room==="log"));
+  $("#roomsbtn").setAttribute("aria-current",String(room==="rooms"));
   $("#desks").innerHTML=state.desks.map(d=>`<div class="desk"><span class="dot ${d.connected?"on":""}" aria-hidden="true"></span><span>${esc(d.title)} <span class="sr">${d.connected?"connected":"not connected"}</span><span class="how">${d.connected?"":"not connected · "}${esc(d.how)}</span></span></div>`).join("");
   if(room==="held"&&!state.held.length)room="kitchen";
   if(room==="held")return renderHeld();
+  if(room==="log"){if(shown!=="log"){shown="log";renderLog()}return}
+  if(room==="rooms"){if(shown!=="rooms"){shown="rooms";renderRooms()}return}
+  if(!state.rooms.some(x=>x.name===room))room="kitchen";
   // Header
   const r=roomOf(room);
-  $("#rtitle").textContent=(icons[room]||"#")+" "+r.title;
+  $("#rtitle").textContent=iconOf(room)+" "+r.title;
   $("#rabout").textContent=r.about||"";
-  $("#rtag").textContent=r.scrubbed?"🔒 hosts, addresses and secrets hidden":"Wizard and the assistants only";
+  $("#rtag").textContent=r.scrubbed?"🔒 hosts, addresses and secrets hidden":r.rank===1?"Wizard's room: nothing here goes wider":"Wizard and the assistants only";
   $("#compose").hidden=false;
   $("#text").placeholder="Message the "+r.title;
   $("#replying").innerHTML=replyTo?`<div class="replying">↪ Replying to <b>${esc(title(replyTo.desk))}</b><button type="button" id="noreply" aria-label="Cancel reply">✕</button></div>`:"";
@@ -276,7 +325,7 @@ function render(jump){
     const cont=prev&&prev.desk===p.desk&&!p.thread&&p.created-prev.created<300&&p.kind===prev.kind;
     const parent=p.thread?byId[p.thread]:null;
     const mention=p.desk!=="wizard"&&/@wizard\b/i.test(p.text)||p.kind==="handoff";
-    const fw=Object.keys(flow).filter(x=>x!==room&&flow[x]<=flow[room]);
+    const fw=state.rooms.map(x=>x.name).filter(x=>x!==room&&rankOf(x)<=rankOf(room));
     out+=`<article class="msg ${cont?"cont":""} ${mention?"mention":""}" id="p${p.id}" aria-label="${esc(title(p.desk))} at ${time(p.created)}">
       ${p.thread?`<div class="quote">↪ <b>${esc(parent?title(parent.desk):"#"+p.thread)}</b><span>${esc(parent?parent.text:"an earlier message")}</span></div>`:""}
       <div class="av" style="background:var(--d-${esc(p.desk)},#888)" aria-hidden="true">${esc(initials(p.desk))}</div><div class="content">
@@ -286,7 +335,7 @@ function render(jump){
       ${fw.length?`<label class="sr" for="fw${p.id}">Pass this on to</label><select id="fw${p.id}" data-fw="${p.id}"><option value="">Pass on…</option>${fw.map(x=>`<option value="${x}">${esc(roomOf(x).title)}</option>`).join("")}</select>`:""}</div></article>`;
     prev=p;
   }
-  feed.innerHTML=out||`<div class="empty"><div class="big" aria-hidden="true">${icons[room]||"💬"}</div><p>Nothing in the ${esc(r.title)} yet.</p></div>`;
+  feed.innerHTML=out||`<div class="empty"><div class="big" aria-hidden="true">${esc(iconOf(room))}</div><p>Nothing in the ${esc(r.title)} yet.</p></div>`;
   feed.querySelectorAll("[data-reply]").forEach(b=>b.onclick=()=>{const p=byId[b.dataset.reply];replyTo={id:p.thread||p.id,desk:p.desk};render();$("#text").focus()});
   feed.querySelectorAll("[data-fw]").forEach(s=>s.onchange=async()=>{if(!s.value)return;try{await api("POST",`/api/posts/${s.dataset.fw}/forward`,{to:s.value});say("Passed on to the "+roomOf(s.value).title);await refresh()}catch(err){toast(err.message);s.value=""}});
   if(jump||atBottom)feed.scrollTop=feed.scrollHeight;
@@ -303,6 +352,73 @@ function renderHeld(){
     <div class="row"><button class="btn primary" data-release="${p.id}">Let it out</button><button class="btn" data-drop="${p.id}">Delete it</button></div></div>`).join("");
   $("#feed").querySelectorAll("[data-release]").forEach(b=>b.onclick=async()=>{try{await api("POST",`/api/held/${b.dataset.release}/release`);say("Let out");await refresh()}catch(err){toast(err.message)}});
   $("#feed").querySelectorAll("[data-drop]").forEach(b=>b.onclick=async()=>{try{await api("DELETE",`/api/held/${b.dataset.drop}`);say("Deleted");await refresh()}catch(err){toast(err.message)}});
+}
+
+function pane(icon,t,about,tag){
+  $("#rtitle").textContent=icon+" "+t;$("#rabout").textContent=about;$("#rtag").textContent=tag;$("#compose").hidden=true;
+}
+
+// ---- Stand-up log: every daily summary, newest first ----
+async function renderLog(){
+  pane("📋","Stand-up log","Every morning's summary of the house, newest first.",state.standup_at?"daily at "+state.standup_at:"daily stand-up is off");
+  const feed=$("#feed");feed.innerHTML=`<p class="empty">Loading the log…</p>`;
+  let j;try{j=await api("GET","/api/standups")}catch(err){feed.innerHTML=`<p class="empty">${esc(err.message)}</p>`;return}
+  if(room!=="log")return;
+  const list=j.standups||[];
+  feed.innerHTML=`<div class="logbar"><span>${list.length?list.length+" stand-up"+(list.length>1?"s":""):"No stand-ups yet"}${state.standup_at?" · the next one comes at "+esc(state.standup_at):""}</span><button class="btn primary" id="standnow">Write one now</button></div>`+
+    (list.length?list.map(p=>`<article class="logcard" aria-label="Stand-up, ${esc(dayOf(p.created))}"><div class="lhead"><b>${esc(dayOf(p.created))}</b><span class="time">${time(p.created)}</span><button class="btn" data-open="${p.id}">Open in the office</button></div><div class="body">${bodyHTML(p.text)}</div></article>`).join("")
+    :`<div class="empty"><div class="big" aria-hidden="true">📋</div><p>The first stand-up arrives ${state.standup_at?"at "+esc(state.standup_at):"when you write one"}.</p></div>`);
+  $("#standnow").onclick=async()=>{try{await api("POST","/api/standup");say("Stand-up written");shown="";await refresh()}catch(err){toast(err.message)}};
+  feed.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{go("office");setTimeout(()=>{const el=$("#p"+b.dataset.open);if(el){el.scrollIntoView({block:"center"});el.classList.add("mention")}},50)});
+  feed.scrollTop=0;
+}
+
+// ---- Rooms page: add rooms, choose who sits where ----
+const slug=t=>t.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").replace(/^[^a-z]+/,"").slice(0,24);
+async function renderRooms(){
+  shown="rooms";
+  pane("⚙","Rooms","Add rooms and choose who reads and posts where. Radio Tower checks every post against this, not a model.","only you can change this");
+  const feed=$("#feed");
+  if(!house){feed.innerHTML=`<p class="empty">Loading the rooms…</p>`;
+    try{house=await api("GET","/api/house")}catch(err){feed.innerHTML=`<p class="empty">${esc(err.message)}</p>`;return}}
+  if(room!=="rooms")return;
+  const h=house,live=h.rooms.filter(r=>!r.archived);
+  const roomRow=(r,i)=>`<div class="roomrow ${r.archived?"archived":""}" data-i="${i}">
+    <label class="field">Icon<input data-k="icon" value="${esc(r.icon)}" maxlength="4"></label>
+    <label class="field">Name<input data-k="title" value="${esc(r.title)}" maxlength="40" required></label>
+    <label class="field wide">What it's for<input data-k="about" value="${esc(r.about)}" maxlength="120"></label>
+    <label class="field wide">Who it's for<select data-k="rank" ${r.builtin?"disabled":""}>${[1,2,3].map(n=>`<option value="${n}" ${r.rank===n?"selected":""}>${forWords[n]}</option>`).join("")}</select></label>
+    ${r.builtin?`<span class="tag wide" title="Built-in rooms can be renamed but not archived">built-in</span>`:`<button type="button" class="btn wide" data-arch="${i}">${r.archived?"Bring back":"Archive"}</button>`}
+    <div class="note">${esc(r.name)} · ${r.scrubbed?"🔒 scrubbed: hosts, addresses and secrets hidden":"secrets hidden"}${r.archived?" · archived: no one reads or posts here, old posts are kept":""}</div></div>`;
+  const seatCell=(d,r)=>{const s=h.seats[d]||{read:[],post:[]},lock=h.locked[d],faithNo=d==="faith"&&r.rank!==3;
+    const dis=lock||faithNo?"disabled":"",why=lock?"Set by RADIO_ROOMS_"+d.toUpperCase():faithNo?"FAITH only sits in family rooms":"";
+    return `<td><span class="seat" title="${esc(why)}"><label><input type="checkbox" data-seat="${d}" data-room="${r.name}" data-m="read" ${s.read.includes(r.name)?"checked":""} ${dis} aria-label="${esc(title(d))} reads the ${esc(r.title)}"><span>Read</span></label><label><input type="checkbox" data-seat="${d}" data-room="${r.name}" data-m="post" ${s.post.includes(r.name)?"checked":""} ${dis} aria-label="${esc(title(d))} posts in the ${esc(r.title)}"><span>Post</span></label></span></td>`};
+  feed.innerHTML=`<form id="houseform">
+  <section class="panel"><h3>The rooms</h3>${h.rooms.map(roomRow).join("")}</section>
+  <section class="panel"><h3>Add a room</h3>
+    <div class="addrow"><label class="field">Icon<input id="newicon" value="🚪" maxlength="4"></label>
+    <label class="field">Name<input id="newtitle" maxlength="40" placeholder="Garage"></label>
+    <label class="field wide">What it's for<input id="newabout" maxlength="120" placeholder="Truck, Atlas and trips"></label>
+    <label class="field wide">Who it's for<select id="newrank"><option value="1">${forWords[1]}</option><option value="2" selected>${forWords[2]}</option><option value="3">${forWords[3]}</option></select></label>
+    <button type="button" class="btn primary wide" id="addroom" ${h.rooms.length>=h.max_rooms?"disabled":""}>Add</button></div>
+    <p>News can only be passed on to a room for the same or fewer people. Family rooms are always scrubbed, and only they can have FAITH.</p></section>
+  <section class="panel"><h3>Who sits where</h3><p>You and Radio Tower sit in every room.</p><div class="seats"><table>
+    <thead><tr><th scope="col">Assistant</th>${live.map(r=>`<th scope="col">${esc(r.icon)} ${esc(r.title)}</th>`).join("")}</tr></thead>
+    <tbody>${h.desks.map(d=>`<tr><th scope="row">${esc(d.title)}${h.locked[d.desk]?`<span class="lock">set by RADIO_ROOMS_${esc(d.desk.toUpperCase())}</span>`:""}</th>${live.map(r=>seatCell(d.desk,r)).join("")}</tr>`).join("")}</tbody></table></div></section>
+  <div class="savebar"><span class="msg-ok" id="dirty" role="status"></span><button type="button" class="btn" id="undo">Undo changes</button><button class="btn primary" id="savehouse">Save rooms</button></div></form>`;
+  const form=$("#houseform"),dirty=()=>{$("#dirty").textContent="Not saved yet"};
+  form.querySelectorAll(".roomrow [data-k]").forEach(el=>el.oninput=el.onchange=()=>{const r=h.rooms[el.closest(".roomrow").dataset.i];r[el.dataset.k]=el.dataset.k==="rank"?+el.value:el.value;if(el.dataset.k==="rank"){if(r.rank===3)r.scrubbed=true;renderRooms()}dirty()});
+  form.querySelectorAll("[data-arch]").forEach(b=>b.onclick=()=>{const r=h.rooms[b.dataset.arch];r.archived=!r.archived;renderRooms();dirty()});
+  form.querySelectorAll("[data-seat]").forEach(c=>c.onchange=()=>{const s=h.seats[c.dataset.seat]||(h.seats[c.dataset.seat]={read:[],post:[]});const l=s[c.dataset.m];
+    if(c.checked){if(!l.includes(c.dataset.room))l.push(c.dataset.room)}else s[c.dataset.m]=l.filter(x=>x!==c.dataset.room);dirty()});
+  $("#addroom").onclick=()=>{const t=$("#newtitle").value.trim();if(!t){toast("Give the new room a name.");$("#newtitle").focus();return}
+    let name=slug(t);if(name.length<2)name="room-"+(h.rooms.length+1);let n=name,i=2;while(h.rooms.some(r=>r.name===n))n=name.slice(0,21)+"-"+i++;
+    const rank=+$("#newrank").value;h.rooms.push({name:n,title:t,about:$("#newabout").value.trim(),icon:$("#newicon").value.trim(),rank,scrubbed:rank===3,builtin:false,archived:false});
+    renderRooms();$("#dirty").textContent=`Added the ${t}. Pick who sits there, then save.`};
+  $("#undo").onclick=async()=>{house=null;await renderRooms();say("Changes undone")};
+  form.onsubmit=async e=>{e.preventDefault();
+    try{house=await api("PUT","/api/house",{rooms:h.rooms,seats:h.seats});say("Rooms saved");await refresh();renderRooms();$("#dirty").textContent="Saved"}
+    catch(err){toast(err.message);$("#dirty").textContent="Not saved: "+err.message}};
 }
 
 async function refresh(jump){state=await api("GET","/api/state");render(jump)}

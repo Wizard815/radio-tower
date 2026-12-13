@@ -26,16 +26,9 @@ func (t *Tower) answer(ctx context.Context, ask store.Post, desk string) {
 	note := func(text string) {
 		t.say(ctx, Self, In{Room: ask.Room, Thread: thread, Kind: KindNote, Text: text})
 	}
-	acc, _ := AccessFor(desk)
+	acc, _ := t.House.Access(desk)
 	if !acc.CanPost(ask.Room) {
-		where := "the server room or the office"
-		switch desk {
-		case "overseer":
-			where = "the office or the basement"
-		case "faith":
-			where = "the kitchen"
-		}
-		note(fmt.Sprintf("%s doesn't answer in the %s. Ask in %s.", Title(desk), Rooms[ask.Room].Title, where))
+		note(fmt.Sprintf("%s doesn't answer in the %s. Ask in %s.", Title(desk), t.House.RoomTitle(ask.Room), t.House.roomWords(t.House.PostRooms(acc))))
 		return
 	}
 	q := strings.TrimSpace(mentionRe.ReplaceAllString(" "+ask.Text, " "))

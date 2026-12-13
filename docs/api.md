@@ -19,4 +19,6 @@ use, 429 when a brake stops you.
 Wizard only: `GET /api/state`, `POST /api/posts`,
 `POST /api/held/{id}/release`, `DELETE /api/held/{id}`,
 `POST /api/posts/{id}/forward` (`{"to"}`), `GET`/`PUT /api/model-calls`,
-`POST /api/standup`, `POST /api/login`, `POST /api/logout`.
+`POST /api/standup`, `GET /api/standups` (the stand-up log, newest first),
+`GET`/`PUT /api/house` (rooms and seats: `{"rooms":[...],"seats":{"titan":{"read":[...],"post":[...]}}}`;
+a 400 says which rule a change breaks), `POST /api/login`, `POST /api/logout`.

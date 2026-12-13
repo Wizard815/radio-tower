@@ -64,6 +64,7 @@ type Tower struct {
 	Cfg   Config
 	DB    *store.DB
 	scrub *Scrubber
+	House *House
 
 	mu      sync.Mutex
 	waiters []chan struct{} // woken on every new post (SSE, long polls)
@@ -92,7 +93,11 @@ func New(cfg Config, db *store.DB) *Tower {
 	if cfg.Name == "" {
 		cfg.Name = "Radio Tower"
 	}
-	return &Tower{Cfg: cfg, DB: db, scrub: NewScrubber(cfg.ScrubTerms)}
+	h, err := LoadHouse(context.Background(), db)
+	if err != nil {
+		cfg.Log.Error("rooms", "err", err)
+	}
+	return &Tower{Cfg: cfg, DB: db, scrub: NewScrubber(cfg.ScrubTerms), House: h}
 }
 
 // Wait waits for background work (answers, mirrors) to finish. Tests use it.
@@ -147,13 +152,17 @@ func (t *Tower) Post(ctx context.Context, desk string, in In) (store.Post, error
 
 func (t *Tower) check(ctx context.Context, desk string, in In) (store.Post, error) {
 	var p store.Post
-	acc, err := AccessFor(desk)
+	acc, err := t.House.Access(desk)
 	if err != nil {
 		return p, bad(500, "%s's rooms are set wrong: %v", desk, err)
 	}
-	room, ok := Rooms[in.Room]
+	room, ok := t.House.Room(in.Room)
 	if !ok {
-		return p, bad(400, "no room called %q; rooms are kitchen, server, office and basement", in.Room)
+		var names []string
+		for _, r := range t.House.List() {
+			names = append(names, r.Name)
+		}
+		return p, bad(400, "no room called %q; rooms are %s", in.Room, strings.Join(names, ", "))
 	}
 	if !acc.CanPost(room.Name) {
 		return p, bad(403, "%s doesn't post in the %s", Title(desk), strings.ToLower(room.Title))
@@ -261,7 +270,7 @@ func (t *Tower) Forward(ctx context.Context, id int64, to string) (store.Post, e
 	if err != nil || src.Held {
 		return store.Post{}, bad(404, "no post %d", id)
 	}
-	if !CanFlow(src.Room, to) {
+	if !t.House.CanFlow(src.Room, to) {
 		return store.Post{}, bad(403, "news from the %s can't go to the %s: it only flows to a smaller audience", src.Room, to)
 	}
 	return t.Post(ctx, Wizard, In{Room: to, Kind: KindHandoff, Text: fmt.Sprintf("From the %s, %s said: %s", src.Room, Title(src.Desk), src.Text), Ref: fmt.Sprintf("post:%d", src.ID)})

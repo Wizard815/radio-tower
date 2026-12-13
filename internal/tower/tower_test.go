@@ -117,17 +117,18 @@ func TestTower_RoomsAreWalls(t *testing.T) {
 }
 
 func TestTower_RoomsFromEnvMustBeReal(t *testing.T) {
+	h, _ := LoadHouse(context.Background(), nil)
 	t.Setenv("RADIO_ROOMS_FAITH", "kitchen:rw,garage:r")
-	if _, err := AccessFor("faith"); err == nil {
+	if _, err := h.Access("faith"); err == nil {
 		t.Fatal("a room that doesn't exist must be an error, not silently ignored")
 	}
 	t.Setenv("RADIO_ROOMS_FAITH", "kitchen:r")
-	a, err := AccessFor("faith")
+	a, err := h.Access("faith")
 	if err != nil || a.CanPost(Kitchen) || !a.CanRead(Kitchen) {
 		t.Fatalf("read only: %+v %v", a, err)
 	}
 	t.Setenv("RADIO_ROOMS_WIZARD", "kitchen:r")
-	if a, _ := AccessFor(Wizard); !a.CanPost(Office) {
+	if a, _ := h.Access(Wizard); !a.CanPost(Office) {
 		t.Fatal("Wizard's access can't be cut from env")
 	}
 }
@@ -245,7 +246,7 @@ func TestTower_DeskAnswersOnlyInItsRooms(t *testing.T) {
 	}
 	w.T.Post(context.Background(), "titan", In{Room: Server, Text: "@overseer when did plex last go down"})
 	ps = w.posts(t, Server)
-	if ps[len(ps)-1].Desk != Self || !strings.Contains(ps[len(ps)-1].Text, "office or the basement") {
+	if ps[len(ps)-1].Desk != Self || !strings.Contains(ps[len(ps)-1].Text, "Ask in the Wizard's office or the Basement") {
 		t.Fatalf("Overseer answers in the office or basement only: %+v", ps)
 	}
 	w.T.Post(context.Background(), Wizard, In{Room: Office, Text: "@overseer when did plex last go down"})
@@ -674,12 +675,180 @@ func TestTower_Mentions(t *testing.T) {
 }
 
 func TestTower_CanFlow(t *testing.T) {
+	h, _ := LoadHouse(context.Background(), nil)
 	for _, c := range []struct {
 		from, to string
 		ok       bool
 	}{{Kitchen, Office, true}, {Kitchen, Server, true}, {Server, Office, true}, {Server, Kitchen, false}, {Office, Kitchen, false}, {Office, Server, false}, {Basement, Office, true}} {
-		if CanFlow(c.from, c.to) != c.ok {
+		if h.CanFlow(c.from, c.to) != c.ok {
 			t.Errorf("%s -> %s", c.from, c.to)
 		}
+	}
+}
+
+func TestTower_RoomsPageAddsRoomsThatAreStillWalls(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	p := w.T.House.Plan()
+	p.Rooms = append(p.Rooms, Room{Name: "garage", Title: "Garage", About: "Truck and Atlas", Icon: "🛻", Rank: ForAssistants})
+	s := p.Seats["titan"]
+	s.Read, s.Post = append(s.Read, "garage"), append(s.Post, "garage")
+	p.Seats["titan"] = s
+	if _, err := w.T.House.Save(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.T.Post(ctx, "titan", In{Room: "garage", Text: "Atlas is home"}); err != nil {
+		t.Fatalf("titan has a seat in the garage: %v", err)
+	}
+	if _, err := w.T.Post(ctx, "auto", In{Room: "garage", Text: "hi"}); status(err) != 403 {
+		t.Fatalf("auto has no seat in the garage: %v", err)
+	}
+	g := w.posts(t, "garage")[0]
+	if _, err := w.T.Forward(ctx, g.ID, Kitchen); status(err) != 403 {
+		t.Fatalf("assistants' room to the kitchen is a wider audience: %v", err)
+	}
+	if _, err := w.T.Forward(ctx, g.ID, Office); err != nil {
+		t.Fatalf("garage to office is fine: %v", err)
+	}
+	// It's saved, not only in memory.
+	h, err := LoadHouse(ctx, w.T.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := h.Room("garage"); !ok {
+		t.Fatal("the garage should survive a restart")
+	}
+	// Archived: nobody posts or reads there, posts stay in the database.
+	p = w.T.House.Plan()
+	for i := range p.Rooms {
+		if p.Rooms[i].Name == "garage" {
+			p.Rooms[i].Archived = true
+		}
+	}
+	if _, err := w.T.House.Save(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.T.Post(ctx, "titan", In{Room: "garage", Text: "x"}); status(err) != 400 {
+		t.Fatalf("archived room: %v", err)
+	}
+	if a, _ := w.T.House.Access("titan"); a.CanRead("garage") {
+		t.Fatal("no one reads an archived room")
+	}
+}
+
+func TestTower_RoomsPageKeepsTheRules(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	bad := func(name string, change func(p *HousePlan)) {
+		t.Helper()
+		p := w.T.House.Plan()
+		change(&p)
+		if _, err := w.T.House.Save(ctx, p); status(err) != 400 {
+			t.Errorf("%s: want 400, got %v", name, err)
+		}
+	}
+	bad("faith outside family rooms", func(p *HousePlan) { p.Seats["faith"] = Seats{Read: []string{Kitchen, Server}} })
+	bad("unknown desk", func(p *HousePlan) { p.Seats["coinpile"] = Seats{Read: []string{Kitchen}} })
+	bad("unknown room", func(p *HousePlan) { p.Seats["titan"] = Seats{Read: []string{"attic"}} })
+	bad("bad name", func(p *HousePlan) { p.Rooms = append(p.Rooms, Room{Name: "Big Room!", Title: "x", Rank: 1}) })
+	bad("two lines", func(p *HousePlan) { p.Rooms = append(p.Rooms, Room{Name: "attic", Title: "a\nb", Rank: 1}) })
+	bad("no audience", func(p *HousePlan) { p.Rooms = append(p.Rooms, Room{Name: "attic", Title: "Attic"}) })
+	bad("same name twice", func(p *HousePlan) { p.Rooms = append(p.Rooms, Room{Name: Kitchen, Title: "Kitchen 2", Rank: 3}) })
+
+	// Built-ins can be renamed but not archived, widened or unscrubbed.
+	p := w.T.House.Plan()
+	for i := range p.Rooms {
+		switch p.Rooms[i].Name {
+		case Kitchen:
+			p.Rooms[i].Title, p.Rooms[i].Scrub = "Living room", false
+		case Server:
+			p.Rooms[i].Archived, p.Rooms[i].Rank = true, ForFamily
+		}
+	}
+	p.Rooms = append(p.Rooms, Room{Name: "porch", Title: "Porch", Rank: ForFamily, Scrub: false})
+	p.Seats["faith"] = Seats{Read: []string{Kitchen, "porch"}, Post: []string{"porch"}}
+	if _, err := w.T.House.Save(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	k, _ := w.T.House.Room(Kitchen)
+	srv, ok := w.T.House.Room(Server)
+	porch, _ := w.T.House.Room("porch")
+	if k.Title != "Living room" || !k.Scrub || !ok || srv.Rank != ForAssistants || !porch.Scrub {
+		t.Fatalf("kitchen %+v server %+v porch %+v", k, srv, porch)
+	}
+	// A family room is scrubbed like the kitchen.
+	if p, err := w.T.Post(ctx, "faith", In{Room: "porch", Text: "Plex at 10.0.0.5 is back"}); err != nil || strings.Contains(p.Text, "10.0.0.5") {
+		t.Fatalf("porch scrub: %+v %v", p, err)
+	}
+	if _, err := w.T.Post(ctx, "faith", In{Room: Kitchen, Text: "hi"}); status(err) != 403 {
+		t.Fatalf("faith's kitchen seat is read-only now: %v", err)
+	}
+	// Wizard always sits everywhere.
+	if a, _ := w.T.House.Access(Wizard); !a.CanPost("porch") {
+		t.Fatal("Wizard posts in every room")
+	}
+}
+
+func TestHTTP_RoomsPageAndStandupLog(t *testing.T) {
+	w := newWorld(t)
+	h := w.T.Handler()
+	ctx := context.Background()
+	t.Setenv("RADIO_ROOMS_HERMES", "server:rw")
+	auth.SetPassword(ctx, w.T.DB, "wizard", "a-long-password-here")
+	r := do(t, h, "POST", "/api/login", "", map[string]string{"name": "wizard", "password": "a-long-password-here"})
+	ck := r.Result().Cookies()[0]
+	call := func(method, path string, body any) *httptest.ResponseRecorder {
+		var b []byte
+		if body != nil {
+			b, _ = json.Marshal(body)
+		}
+		req := httptest.NewRequest(method, path, bytes.NewReader(b))
+		req.AddCookie(ck)
+		req.Header.Set("X-Radio", "1")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	if r := do(t, h, "PUT", "/api/house", "titan-key-0123456789abcdef", HousePlan{}, "X-Radio", "1"); r.Code != 401 {
+		t.Fatalf("a desk can't change the rooms: %d", r.Code)
+	}
+	r = call("GET", "/api/house", nil)
+	var page struct {
+		HousePlan
+		Locked map[string]bool `json:"locked"`
+	}
+	json.Unmarshal(r.Body.Bytes(), &page)
+	if r.Code != 200 || len(page.Rooms) != 4 || !page.Locked["hermes"] {
+		t.Fatalf("house: %d %s", r.Code, r.Body)
+	}
+	page.Rooms = append(page.Rooms, Room{Name: "garage", Title: "Garage", Rank: ForWizard})
+	page.Seats["hermes"] = Seats{Read: []string{"garage"}, Post: []string{"garage"}}
+	page.Seats["auto"] = Seats{Read: []string{Server, "garage"}, Post: []string{Server}}
+	if r := call("PUT", "/api/house", page.HousePlan); r.Code != 200 {
+		t.Fatalf("save: %d %s", r.Code, r.Body)
+	}
+	if a, _ := w.T.House.Access("hermes"); a.CanRead("garage") || !a.CanPost(Server) {
+		t.Fatal("RADIO_ROOMS_HERMES wins over the page")
+	}
+	if a, _ := w.T.House.Access("auto"); !a.CanRead("garage") {
+		t.Fatal("auto's new seat")
+	}
+	if r := call("PUT", "/api/house", map[string]any{"seats": map[string]any{"faith": map[string]any{"read": []string{"server"}}}}); r.Code != 400 || !strings.Contains(r.Body.String(), "family rooms") {
+		t.Fatalf("faith in the server room: %d %s", r.Code, r.Body)
+	}
+
+	w.T.Post(ctx, "auto", In{Room: Server, Text: "cache 91% full"})
+	w.T.Standup(ctx, time.Now().Add(-time.Hour))
+	w.T.Wait()
+	r = call("GET", "/api/standups", nil)
+	var log struct {
+		Standups []store.Post `json:"standups"`
+	}
+	json.Unmarshal(r.Body.Bytes(), &log)
+	if r.Code != 200 || len(log.Standups) != 1 || log.Standups[0].Kind != KindStandup {
+		t.Fatalf("stand-up log: %d %s", r.Code, r.Body)
+	}
+	if r := do(t, h, "GET", "/api/standups", "overseer-key-0123456789abcde", nil); r.Code != 401 {
+		t.Fatalf("the log is Wizard's page: %d", r.Code)
 	}
 }

@@ -241,11 +241,17 @@ func (t *Tower) Standup(ctx context.Context, since time.Time) (store.Post, error
 		}
 		count[p.Room]++
 		if p.Kind == KindNews || p.Kind == KindHandoff {
-			lines = append(lines, fmt.Sprintf("%s, %s: %s", Rooms[p.Room].Title, Title(p.Desk), clip(p.Text, 240)))
+			lines = append(lines, fmt.Sprintf("%s, %s: %s", t.House.RoomTitle(p.Room), Title(p.Desk), clip(p.Text, 240)))
 		}
 	}
 	held, _ := t.DB.List(ctx, store.Query{OnlyHeld: true})
-	plain := fmt.Sprintf("Since yesterday: %d in the kitchen, %d in the server room, %d in the office.", count[Kitchen], count[Server], count[Office])
+	var parts []string
+	for _, r := range t.House.List() {
+		if count[r.Name] > 0 || r.Builtin && r.Name != Basement {
+			parts = append(parts, fmt.Sprintf("%d in the %s", count[r.Name], r.Title))
+		}
+	}
+	plain := "Since yesterday: " + strings.Join(parts, ", ") + "."
 	if len(held) > 0 {
 		plain += fmt.Sprintf(" %d held post(s) wait for you.", len(held))
 	}

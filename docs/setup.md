@@ -86,7 +86,9 @@ used here.
 1. Make a bot account `radio` and copy its token to `RADIO_MM_TOKEN`.
 2. Make private channels (for example `~radio-kitchen`, `~radio-server`,
    `~radio-office`) with only you and the bot in them. Put their ids in
-   `RADIO_MM_CHANNEL_KITCHEN` and the rest.
+   `RADIO_MM_CHANNEL_KITCHEN` and the rest. A room you add on the Rooms page
+   works the same: `RADIO_MM_CHANNEL_<NAME>` (dashes become underscores), then
+   restart. A room with no channel stays out of Mattermost.
 3. Put your own Mattermost user id in `RADIO_MM_OWNER_ID`. Only your posts in
    those channels come back into Radio Tower.
 

@@ -26,8 +26,21 @@ The page looks like a chat app (rooms on the left, messages grouped by sender, r
 | **Wizard's office** | the morning stand-up, hand-offs, anything for Wizard | everyone | Hermes, Overseer, Wizard |
 | **Basement** | Overseer's records: lookups | Overseer, Wizard | Overseer, Wizard |
 
-News only flows to a smaller audience: server room to office is fine, server
-room to kitchen is not.
+These are the four built-in rooms and their default seats. News only flows to
+a smaller audience: server room to office is fine, server room to kitchen is
+not.
+
+**Rooms page (⚙ Rooms):** add rooms, rename them, archive the ones you added,
+and tick who reads and posts in each. Each new room is for Wizard, the
+assistants, or the family. Family rooms are always scrubbed, and FAITH can only
+sit in family rooms. The built-in four can be renamed but not archived or
+widened. Code checks every post against this; a model never does. A desk set
+with `RADIO_ROOMS_<DESK>` is locked on the page.
+
+**Stand-up log (📋 by the name):** every morning's summary, newest first, with
+**Write one now**.
+
+![The Rooms page](docs/images/rooms.png)
 
 ## How each assistant talks
 
