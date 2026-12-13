@@ -414,7 +414,9 @@ async function renderRooms(){
   $("#addroom").onclick=()=>{const t=$("#newtitle").value.trim();if(!t){toast("Give the new room a name.");$("#newtitle").focus();return}
     let name=slug(t);if(name.length<2)name="room-"+(h.rooms.length+1);let n=name,i=2;while(h.rooms.some(r=>r.name===n))n=name.slice(0,21)+"-"+i++;
     const rank=+$("#newrank").value;h.rooms.push({name:n,title:t,about:$("#newabout").value.trim(),icon:$("#newicon").value.trim(),rank,scrubbed:rank===3,builtin:false,archived:false});
-    renderRooms();$("#dirty").textContent=`Added the ${t}. Pick who sits there, then save.`};
+    // Everyone sits in a new room unless it's for Wizard only; FAITH only in family rooms.
+    if(rank>1)h.desks.forEach(d=>{if(h.locked[d.desk]||(d.desk==="faith"&&rank!==3))return;const st=h.seats[d.desk]||(h.seats[d.desk]={read:[],post:[]});st.read.push(n);st.post.push(n)});
+    renderRooms();$("#dirty").textContent=rank>1?`Added the ${t} with every assistant in it. Untick who shouldn't be there, then save.`:`Added the ${t}, for you only. Tick any assistant you want in it, then save.`};
   $("#undo").onclick=async()=>{house=null;await renderRooms();say("Changes undone")};
   form.onsubmit=async e=>{e.preventDefault();
     try{house=await api("PUT","/api/house",{rooms:h.rooms,seats:h.seats});say("Rooms saved");await refresh();renderRooms();$("#dirty").textContent="Saved"}

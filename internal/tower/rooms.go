@@ -83,19 +83,31 @@ func set(names ...string) map[string]bool {
 
 func noAccess() Access { return Access{Read: map[string]bool{}, Post: map[string]bool{}} }
 
-// DefaultAccess is each known desk's place in the house when Wizard hasn't
-// changed it.
-//   - FAITH speaks for the family: kitchen only, with household tokens.
-//   - T.I.T.A.N bridges the server room and the kitchen (its kitchen posts are scrubbed).
-//   - A.U.T.O is Wizard's: server room and office, never the kitchen.
-//   - Overseer reads every room and answers in the basement and office. It starts nothing.
-//   - Hermes is Wizard's helper: server room and office.
-var DefaultAccess = map[string]Access{
-	"faith":    {Read: set(Kitchen), Post: set(Kitchen)},
-	"titan":    {Read: set(Kitchen, Server), Post: set(Kitchen, Server, Office)},
-	"auto":     {Read: set(Server), Post: set(Server, Office)},
-	"overseer": {Read: set(Kitchen, Server, Office, Basement), Post: set(Basement, Office)},
-	"hermes":   {Read: set(Server, Office), Post: set(Server, Office)},
+// Default seats, until Wizard changes them on the Rooms page: every
+// assistant sits in every room, except
+//   - a room for Wizard only starts empty (the office and the basement keep
+//     the seats below, so hand-offs, stand-ups and lookups work);
+//   - FAITH sits only in family rooms: what she reads can reach the family.
+var wizardRoomSeats = map[string]Access{
+	Office:   {Read: set("overseer", "hermes"), Post: set("titan", "auto", "overseer", "hermes")},
+	Basement: {Read: set("overseer"), Post: set("overseer")},
+}
+
+// defaultSeat says whether a desk reads and posts in a room by default.
+func defaultSeat(desk string, r Room) (read, post bool) {
+	if !isDesk(desk) {
+		return false, false
+	}
+	if desk == "faith" && r.Rank != ForFamily {
+		return false, false
+	}
+	if r.Rank == ForWizard {
+		if s, ok := wizardRoomSeats[r.Name]; ok && r.Builtin {
+			return s.Read[desk], s.Post[desk]
+		}
+		return false, false
+	}
+	return true, true
 }
 
 // DeskTitle is how a desk is written for people.
@@ -172,7 +184,7 @@ type House struct {
 	db    *store.DB
 	mu    sync.RWMutex
 	rooms []Room
-	seats map[string]Seats // only desks Wizard has changed; others use DefaultAccess
+	seats map[string]Seats // only desks Wizard has changed; others sit by defaultSeat
 }
 
 const houseKey = "house"
@@ -445,10 +457,15 @@ func (h *House) accessLocked(desk string) (Access, error) {
 		}
 		return a, nil
 	}
-	if d, ok := DefaultAccess[desk]; ok {
-		return d, nil
+	a := noAccess()
+	for _, r := range h.rooms {
+		if r.Archived {
+			continue
+		}
+		rd, po := defaultSeat(desk, r)
+		a.Read[r.Name], a.Post[r.Name] = rd, po
 	}
-	return noAccess(), nil
+	return a, nil
 }
 
 // ReadRooms lists the rooms a desk may read, in house order.

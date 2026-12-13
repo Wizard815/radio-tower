@@ -19,14 +19,14 @@ The page looks like a chat app (rooms on the left, messages grouped by sender, r
 
 ## The rooms
 
-| Room | For | Posts | Reads |
-|---|---|---|---|
-| **Kitchen** | family and house news; hosts, addresses, paths and secrets masked | FAITH, T.I.T.A.N (plain words), Wizard | FAITH, T.I.T.A.N, Overseer, Wizard |
-| **Server room** | outages, disks, updates, fix proposals | T.I.T.A.N, A.U.T.O, Hermes, Wizard | T.I.T.A.N, A.U.T.O, Hermes, Overseer, Wizard |
-| **Wizard's office** | the morning stand-up, hand-offs, anything for Wizard | everyone | Hermes, Overseer, Wizard |
-| **Basement** | Overseer's records: lookups | Overseer, Wizard | Overseer, Wizard |
+| Room | For | Who sits there by default |
+|---|---|---|
+| **Kitchen** | family and house news; hosts, addresses, paths and secrets masked | every assistant, FAITH too |
+| **Server room** | outages, disks, updates, fix proposals | every assistant but FAITH |
+| **Wizard's office** | the morning stand-up, hand-offs, anything for Wizard | everyone posts; Hermes and Overseer read |
+| **Basement** | Overseer's records: lookups | Overseer |
 
-These are the four built-in rooms and their default seats. News only flows to
+These are the four built-in rooms. Every assistant sits in every room by default; a room for Wizard only starts empty, and FAITH sits only in family rooms. Untick what you don't want on the Rooms page. News only flows to
 a smaller audience: server room to office is fine, server room to kitchen is
 not.
 

@@ -97,8 +97,8 @@ func TestTower_RoomsAreWalls(t *testing.T) {
 	}{
 		{"faith", Kitchen, true}, {"faith", Server, false}, {"faith", Office, false},
 		{"titan", Kitchen, true}, {"titan", Server, true},
-		{"auto", Server, true}, {"auto", Kitchen, false},
-		{"overseer", Kitchen, false}, {"overseer", Basement, true},
+		{"auto", Server, true}, {"auto", Kitchen, true}, {"auto", Basement, false},
+		{"overseer", Kitchen, true}, {"overseer", Basement, true}, {"hermes", Basement, false},
 		{"stranger", Office, false},
 		{Wizard, Basement, true},
 	}
@@ -239,15 +239,15 @@ func TestTower_TitanInKitchenIsScrubbed(t *testing.T) {
 
 func TestTower_DeskAnswersOnlyInItsRooms(t *testing.T) {
 	w := newWorld(t)
-	w.T.Post(context.Background(), "faith", In{Room: Kitchen, Text: "@auto how full is the cache drive?"})
-	ps := w.posts(t, Kitchen)
-	if len(ps) != 2 || ps[1].Desk != Self || !strings.Contains(ps[1].Text, "doesn't answer in the Kitchen") {
-		t.Fatalf("A.U.T.O must not answer in the kitchen: %+v", ps)
+	w.T.Post(context.Background(), Wizard, In{Room: Basement, Text: "@auto how full is the cache drive?"})
+	ps := w.posts(t, Basement)
+	if len(ps) != 2 || ps[1].Desk != Self || !strings.Contains(ps[1].Text, "doesn't answer in the Basement") {
+		t.Fatalf("A.U.T.O has no seat in the basement: %+v", ps)
 	}
-	w.T.Post(context.Background(), "titan", In{Room: Server, Text: "@overseer when did plex last go down"})
-	ps = w.posts(t, Server)
-	if ps[len(ps)-1].Desk != Self || !strings.Contains(ps[len(ps)-1].Text, "Ask in the Wizard's office or the Basement") {
-		t.Fatalf("Overseer answers in the office or basement only: %+v", ps)
+	w.T.Post(context.Background(), "faith", In{Room: Kitchen, Text: "@auto how full is the cache drive?"})
+	ps = w.posts(t, Kitchen)
+	if ps[len(ps)-1].Desk != "auto" {
+		t.Fatalf("every assistant sits in the kitchen by default: %+v", ps)
 	}
 	w.T.Post(context.Background(), Wizard, In{Room: Office, Text: "@overseer when did plex last go down"})
 	ps = w.posts(t, Office)
@@ -733,6 +733,31 @@ func TestTower_RoomsPageAddsRoomsThatAreStillWalls(t *testing.T) {
 	}
 	if a, _ := w.T.House.Access("titan"); a.CanRead("garage") {
 		t.Fatal("no one reads an archived room")
+	}
+}
+
+func TestTower_DefaultSeats(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	p := w.T.House.Plan()
+	p.Seats = nil // nobody changed: defaults
+	p.Rooms = append(p.Rooms, Room{Name: "den", Title: "Den", Rank: ForWizard}, Room{Name: "garage", Title: "Garage", Rank: ForAssistants}, Room{Name: "porch", Title: "Porch", Rank: ForFamily})
+	if _, err := w.T.House.Save(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		desk, room string
+		in         bool
+	}{
+		{"titan", "garage", true}, {"hermes", "porch", true}, {"auto", Kitchen, true},
+		{"titan", "den", false}, {"overseer", "den", false},
+		{"faith", "garage", false}, {"faith", "porch", true}, {"faith", Server, false},
+		{"overseer", Basement, true}, {"auto", Basement, false}, {"auto", Office, true},
+	} {
+		a, _ := w.T.House.Access(c.desk)
+		if a.CanPost(c.room) != c.in {
+			t.Errorf("%s in the %s: got %v, want %v", c.desk, c.room, a.CanPost(c.room), c.in)
+		}
 	}
 }
 
