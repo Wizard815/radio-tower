@@ -16,6 +16,11 @@ cookie, and its writes need `X-Radio: 1`.
 Errors are JSON `{"error": "..."}` in plain words: 403 for a room you can't
 use, 429 when a brake stops you.
 
+The Orb: `GET /v1/standups?limit=N` (1 to 30, default 7) with
+`Authorization: Bearer <RADIO_STANDUP_TOKEN>` gives
+`{"standups":[{"id","created","text"}],"standup_at"}`, newest first. That
+token reads nothing else.
+
 Wizard only: `GET /api/state`, `POST /api/posts`,
 `POST /api/held/{id}/release`, `DELETE /api/held/{id}`,
 `POST /api/posts/{id}/forward` (`{"to"}`), `GET`/`PUT /api/model-calls`,

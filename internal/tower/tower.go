@@ -48,6 +48,15 @@ type Config struct {
 	Overseer *gateway.Client // Overseer's run gateway
 	Faith    *MCPClient      // FAITH's /mcp with a household token
 
+	// The wiki's /family-mcp with Wizard's own member token: each stand-up
+	// becomes a source in his private folder. WikiHousehold also logs family
+	// room news in the household's daily note (household/ is tracked in the
+	// vault's public git repo, so it is off unless Wizard turns it on).
+	Wiki          *MCPClient
+	WikiHousehold bool
+	// StandupTokens: sha256 hex of read tokens for GET /v1/standups (the Orb).
+	StandupTokens map[string]bool
+
 	Argos      *Argos // the house manager's model (optional)
 	ModelsOff  bool   // RADIO_MODEL_CALLS=off: forced off
 	Mattermost *Mattermost
@@ -239,6 +248,7 @@ func (t *Tower) after(p store.Post) {
 	if t.Cfg.Ingest.On() {
 		t.goBG(func(ctx context.Context) { t.Cfg.Ingest.Send(ctx, p) })
 	}
+	t.toHouseholdDaily(p)
 	if p.Kind == KindAnswer || p.Kind == KindStandup || p.Desk == Self {
 		return // answers are data, never asks: this is what stops loops
 	}

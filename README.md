@@ -38,7 +38,9 @@ widened. Code checks every post against this; a model never does. A desk set
 with `RADIO_ROOMS_<DESK>` is locked on the page.
 
 **Stand-up log (📋 by the name):** every morning's summary, newest first, with
-**Write one now**.
+**Write one now**. Each stand-up is also saved to your own folder in the wiki
+and shows on the Orb's Daily tab, if you set those up
+([docs/setup.md](docs/setup.md)).
 
 ![The Rooms page](docs/images/rooms.png)
 

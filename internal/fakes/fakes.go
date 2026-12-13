@@ -157,6 +157,50 @@ func NewFaith() *Faith {
 	return f
 }
 
+// Wiki is the wiki's /family-mcp: it records each tool call.
+type Wiki struct {
+	*httptest.Server
+	Token string
+	mu    sync.Mutex
+	calls []WikiCall
+}
+
+type WikiCall struct {
+	Tool string
+	Args map[string]any
+}
+
+func NewWiki() *Wiki {
+	f := &Wiki{Token: "fake-wizard-member-token"}
+	f.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+f.Token {
+			http.Error(w, `{"error":"bad token"}`, 401)
+			return
+		}
+		var m struct {
+			ID     any `json:"id"`
+			Params struct {
+				Name      string         `json:"name"`
+				Arguments map[string]any `json:"arguments"`
+			} `json:"params"`
+		}
+		json.NewDecoder(r.Body).Decode(&m)
+		f.mu.Lock()
+		f.calls = append(f.calls, WikiCall{m.Params.Name, m.Params.Arguments})
+		f.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": m.ID, "result": map[string]any{
+			"content": []map[string]string{{"type": "text", "text": "Done."}}}})
+	}))
+	return f
+}
+
+func (f *Wiki) Calls() []WikiCall {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]WikiCall(nil), f.calls...)
+}
+
 func (f *Faith) Questions() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()

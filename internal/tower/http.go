@@ -111,6 +111,28 @@ func (t *Tower) Handler() http.Handler {
 		writeJSON(w, 200, map[string]any{"rooms": out})
 	}))
 	mux.HandleFunc("GET /v1/posts", t.need(t.listPosts))
+	// The stand-up log for the Orb: a read token of its own, nothing else.
+	mux.HandleFunc("GET /v1/standups", func(w http.ResponseWriter, r *http.Request) {
+		tok, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if tok == "" || !t.Cfg.StandupTokens[HashKey(strings.TrimSpace(tok))] {
+			writeJSON(w, 401, map[string]string{"error": "send a stand-up token (RADIO_STANDUP_TOKEN)"})
+			return
+		}
+		n, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+		if n <= 0 || n > 30 {
+			n = 7
+		}
+		ps, err := t.DB.List(r.Context(), store.Query{Kind: KindStandup, Limit: n, NewestTop: true})
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := []map[string]any{}
+		for _, p := range ps {
+			out = append(out, map[string]any{"id": p.ID, "created": p.Created, "text": p.Text})
+		}
+		writeJSON(w, 200, map[string]any{"standups": out, "standup_at": t.Cfg.StandupAt})
+	})
 	mux.HandleFunc("POST /v1/posts", t.need(func(w http.ResponseWriter, r *http.Request, desk string) {
 		var in In
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&in); err != nil {

@@ -270,5 +270,38 @@ func (t *Tower) Standup(ctx context.Context, since time.Time) (store.Post, error
 			text = s
 		}
 	}
-	return t.Post(ctx, Self, In{Room: Office, Kind: KindStandup, Text: text})
+	p, err := t.Post(ctx, Self, In{Room: Office, Kind: KindStandup, Text: text})
+	if err == nil && t.Cfg.Wiki.On() {
+		when := time.Unix(p.Created, 0).In(t.Cfg.Location)
+		t.goBG(func(ctx context.Context) {
+			// A source in Wizard's own raw/sources/ (never the household's):
+			// the stand-up has server-room news in it.
+			_, err := t.Cfg.Wiki.Call(ctx, "memory_add_source", map[string]any{
+				"title": "Radio Tower stand-up " + when.Format("1504"), "date": when.Format("2006-01-02"), "content": p.Text})
+			if err != nil {
+				t.Cfg.Log.Warn("wiki: stand-up not saved", "err", err)
+			}
+		})
+	}
+	return p, err
+}
+
+// toHouseholdDaily logs an assistant's news from a family room in the
+// household's daily note, when Wizard turned that on. Family rooms are
+// scrubbed, held posts never go, and Wizard's own words stay out.
+func (t *Tower) toHouseholdDaily(p store.Post) {
+	if !t.Cfg.WikiHousehold || !t.Cfg.Wiki.On() || p.Held || p.Desk == Wizard || (p.Kind != KindNews && p.Kind != KindHandoff) {
+		return
+	}
+	r, ok := t.House.Room(p.Room)
+	if !ok || r.Rank != ForFamily || !r.Scrub {
+		return
+	}
+	line := Title(p.Desk) + ": " + strings.Join(strings.Fields(p.Text), " ")
+	t.goBG(func(ctx context.Context) {
+		_, err := t.Cfg.Wiki.Call(ctx, "memory_log", map[string]any{"person": "household", "section": "decisions", "source": "radio-tower", "text": clip(line, 300)})
+		if err != nil {
+			t.Cfg.Log.Warn("wiki: kitchen line not logged", "err", err)
+		}
+	})
 }

@@ -169,6 +169,17 @@ func config() (tower.Config, error) {
 	}
 	c.Titan, c.Auto, c.Overseer = gw("TITAN"), gw("AUTO"), gw("OVERSEER")
 	c.Faith = &tower.MCPClient{URL: env("RADIO_FAITH_URL", ""), Token: secret("RADIO_FAITH_TOKEN")}
+	c.Wiki = &tower.MCPClient{URL: env("RADIO_WIKI_URL", ""), Token: secret("RADIO_WIKI_TOKEN")}
+	c.WikiHousehold = env("RADIO_WIKI_HOUSEHOLD", "") == "on"
+	c.StandupTokens = map[string]bool{}
+	for _, tok := range strings.Split(secret("RADIO_STANDUP_TOKEN"), ",") {
+		if tok = strings.TrimSpace(tok); tok != "" {
+			if len(tok) < 24 {
+				return c, fmt.Errorf("RADIO_STANDUP_TOKEN is shorter than 24 characters; make one with `radio-tower key orb`")
+			}
+			c.StandupTokens[tower.HashKey(tok)] = true
+		}
+	}
 	c.Argos = &tower.Argos{URL: env("RADIO_ARGOS_URL", ""), Key: secret("RADIO_ARGOS_KEY"), Model: env("RADIO_MODEL", "radio")}
 	c.Ingest = &tower.Ingest{URL: env("RADIO_OVERSEER_INGEST_URL", env("RADIO_OVERSEER_URL", "")), Token: secret("RADIO_OVERSEER_INGEST_TOKEN")}
 	mm := &tower.Mattermost{URL: env("RADIO_MM_URL", ""), Token: secret("RADIO_MM_TOKEN"), OwnerID: env("RADIO_MM_OWNER_ID", ""), Channels: map[string]string{}}

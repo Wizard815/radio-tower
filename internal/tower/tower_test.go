@@ -25,6 +25,7 @@ type world struct {
 	T                     *Tower
 	Titan, Auto, Overseer *fakes.App
 	Faith                 *fakes.Faith
+	Wiki                  *fakes.Wiki
 	MM                    *fakes.Mattermost
 	Ingest                *fakes.Ingest
 	Argos                 *fakes.Argos
@@ -39,9 +40,9 @@ func newWorld(t *testing.T, tweak ...func(*Config)) *world {
 		t.Fatal(err)
 	}
 	w := &world{Titan: fakes.Gateway("titan"), Auto: fakes.Gateway("auto"), Overseer: fakes.Gateway("overseer"),
-		Faith: fakes.NewFaith(), MM: fakes.NewMattermost(), Ingest: fakes.NewIngest(), Argos: fakes.NewArgos()}
+		Faith: fakes.NewFaith(), Wiki: fakes.NewWiki(), MM: fakes.NewMattermost(), Ingest: fakes.NewIngest(), Argos: fakes.NewArgos()}
 	t.Cleanup(func() {
-		for _, s := range []*httptest.Server{w.Titan.Server, w.Auto.Server, w.Overseer.Server, w.Faith.Server, w.MM.Server, w.Ingest.Server, w.Argos.Server} {
+		for _, s := range []*httptest.Server{w.Titan.Server, w.Auto.Server, w.Overseer.Server, w.Faith.Server, w.Wiki.Server, w.MM.Server, w.Ingest.Server, w.Argos.Server} {
 			s.Close()
 		}
 	})
@@ -58,6 +59,8 @@ func newWorld(t *testing.T, tweak ...func(*Config)) *world {
 		Auto:            &gateway.Client{BaseURL: w.Auto.URL, Key: fakes.Key},
 		Overseer:        &gateway.Client{BaseURL: w.Overseer.URL, Key: fakes.Key},
 		Faith:           &MCPClient{URL: w.Faith.URL + "/mcp", Token: w.Faith.Token},
+		Wiki:            &MCPClient{URL: w.Wiki.URL + "/family-mcp", Token: w.Wiki.Token},
+		StandupTokens:   map[string]bool{HashKey("orb-standup-token-0123456789"): true},
 		Mattermost:      &Mattermost{URL: w.MM.URL, Token: w.MM.Token, OwnerID: "wizard-id", Channels: map[string]string{Kitchen: "ch-kitchen", Server: "ch-server", Office: "ch-office"}},
 		Ingest:          &Ingest{URL: w.Ingest.URL, Token: w.Ingest.Token},
 		Argos:           &Argos{URL: w.Argos.URL + "/v1"},
@@ -875,5 +878,61 @@ func TestHTTP_RoomsPageAndStandupLog(t *testing.T) {
 	}
 	if r := do(t, h, "GET", "/api/standups", "overseer-key-0123456789abcde", nil); r.Code != 401 {
 		t.Fatalf("the log is Wizard's page: %d", r.Code)
+	}
+}
+
+func TestTower_StandupGoesToWizardsWikiOnly(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	w.T.Post(ctx, "titan", In{Room: Kitchen, Text: "Movies are back"})
+	w.T.Post(ctx, "auto", In{Room: Server, Text: "cache 91% full"})
+	p, err := w.T.Standup(ctx, time.Now().Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.T.Wait()
+	calls := w.Wiki.Calls()
+	if len(calls) != 1 || calls[0].Tool != "memory_add_source" || calls[0].Args["person"] != nil || calls[0].Args["content"] != p.Text {
+		t.Fatalf("one source in Wizard's own folder, nothing in the household's daily note (off by default): %+v", calls)
+	}
+}
+
+func TestTower_HouseholdDailyGetsFamilyRoomNewsOnly(t *testing.T) {
+	w := newWorld(t, func(c *Config) { c.WikiHousehold = true })
+	ctx := context.Background()
+	w.T.Post(ctx, "titan", In{Room: Kitchen, Text: "Plex is back on 10.0.0.5"})
+	w.T.Post(ctx, "titan", In{Room: Kitchen, Text: "10.0.0.5 /mnt/user/x/y bigbox.lan"}) // held
+	w.T.Post(ctx, Wizard, In{Room: Kitchen, Text: "my own words"})
+	w.T.Post(ctx, "auto", In{Room: Server, Text: "cache 91% full"})
+	w.T.Wait()
+	calls := w.Wiki.Calls()
+	if len(calls) != 1 || calls[0].Tool != "memory_log" || calls[0].Args["person"] != "household" {
+		t.Fatalf("only the assistant's released kitchen news: %+v", calls)
+	}
+	if txt, _ := calls[0].Args["text"].(string); strings.Contains(txt, "10.0.0.5") || !strings.HasPrefix(txt, "T.I.T.A.N: Plex is back") {
+		t.Fatalf("the scrubbed line: %q", txt)
+	}
+}
+
+func TestHTTP_StandupsForTheOrb(t *testing.T) {
+	w := newWorld(t)
+	h := w.T.Handler()
+	w.T.Standup(context.Background(), time.Now().Add(-time.Hour))
+	w.T.Wait()
+	if r := do(t, h, "GET", "/v1/standups", "", nil); r.Code != 401 {
+		t.Fatalf("needs the token: %d", r.Code)
+	}
+	if r := do(t, h, "GET", "/v1/standups", "titan-key-0123456789abcdef", nil); r.Code != 401 {
+		t.Fatalf("a desk key isn't a stand-up token: %d", r.Code)
+	}
+	if r := do(t, h, "GET", "/api/state", "orb-standup-token-0123456789", nil); r.Code != 401 {
+		t.Fatalf("the stand-up token reads nothing else: %d", r.Code)
+	}
+	if r := do(t, h, "GET", "/v1/posts", "orb-standup-token-0123456789", nil); r.Code != 401 {
+		t.Fatalf("the stand-up token reads no rooms: %d", r.Code)
+	}
+	r := do(t, h, "GET", "/v1/standups?limit=3", "orb-standup-token-0123456789", nil)
+	if r.Code != 200 || !strings.Contains(r.Body.String(), "Since yesterday") {
+		t.Fatalf("standups: %d %s", r.Code, r.Body)
 	}
 }
