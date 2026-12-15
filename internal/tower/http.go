@@ -167,6 +167,7 @@ func (t *Tower) Handler() http.Handler {
 
 	// --- Wizard's page ---
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		t.authentikSession(w, r)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:")
 		w.Header().Set("X-Frame-Options", "DENY")
@@ -403,6 +404,22 @@ func (t *Tower) listPosts(w http.ResponseWriter, r *http.Request, desk string) {
 			return
 		}
 	}
+}
+
+// authentikSession gives Wizard a normal session when the gated proxy says
+// Authentik signed him in. The page's /api calls then use that cookie, so they
+// keep working on the proxy's no-login /api/ path.
+func (t *Tower) authentikSession(w http.ResponseWriter, r *http.Request) {
+	if t.wizardFor(r) || !t.Cfg.Authentik.Owner(r) || t.Cfg.Owner == "" {
+		return
+	}
+	tok, err := auth.SessionFor(r.Context(), t.DB, t.Cfg.Owner)
+	if err != nil {
+		t.Cfg.Log.Warn("authentik sign-in: no owner account", "owner", t.Cfg.Owner)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: cookie, Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode,
+		Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", Expires: time.Now().Add(auth.SessionLife)})
 }
 
 func (t *Tower) login(w http.ResponseWriter, r *http.Request) {

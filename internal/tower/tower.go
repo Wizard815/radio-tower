@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/wizard815/radiotower/internal/auth"
 	"github.com/wizard815/radiotower/internal/tags"
 	"log/slog"
 	"regexp"
@@ -69,9 +70,14 @@ type Config struct {
 	Ingest     *Ingest // Overseer /api/ingest (optional)
 
 	TitanHookSecret string // HMAC secret T.I.T.A.N signs its hook with
-	AutoEvery       time.Duration
-	StandupAt       string // "08:00", local time; "" = no stand-up
-	Location        *time.Location
+	// Authentik header sign-in: behind the gated reverse proxy, Wizard's
+	// Authentik login opens the page without the Radio Tower password.
+	// Off unless RADIO_AUTHENTIK_GATE_SECRET is set.
+	Authentik auth.Authentik
+	Owner     string // the account an Authentik sign-in becomes (RADIO_OWNER)
+	AutoEvery time.Duration
+	StandupAt string // "08:00", local time; "" = no stand-up
+	Location  *time.Location
 	// Tags: the apps and places [[plex]] and #kitchen point at
 	// (RADIO_TAG_APPS, RADIO_TAG_PLACES, on top of tags.HouseApps).
 	Tags tags.Vocab

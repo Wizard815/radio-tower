@@ -137,7 +137,10 @@ func config() (tower.Config, error) {
 		FaithFromDesks:  env("RADIO_FAITH_FROM_DESKS", "") == "on",
 		ModelsOff:       strings.EqualFold(env("RADIO_MODEL_CALLS", ""), "off"),
 		TitanHookSecret: secret("RADIO_TITAN_HOOK_SECRET"),
-		StandupAt:       env("RADIO_STANDUP_AT", "08:00"),
+		Authentik: auth.Authentik{Secret: secret("RADIO_AUTHENTIK_GATE_SECRET"), Users: splitList(env("RADIO_AUTHENTIK_USERS", "")),
+			Group: env("RADIO_AUTHENTIK_GROUP", "admin")},
+		Owner:     env("RADIO_OWNER", "wizard"),
+		StandupAt: env("RADIO_STANDUP_AT", "08:00"),
 	}
 	c.Tags = tags.Vocab{
 		Apps:   tags.Merge(tags.HouseApps, tags.ParseList(env("RADIO_TAG_APPS", ""))),
@@ -211,4 +214,15 @@ func titleCase(s string) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// splitList: "a, b" -> [a b]
+func splitList(v string) []string {
+	var out []string
+	for _, x := range strings.Split(v, ",") {
+		if x = strings.TrimSpace(x); x != "" {
+			out = append(out, x)
+		}
+	}
+	return out
 }

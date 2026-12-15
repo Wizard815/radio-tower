@@ -1,6 +1,6 @@
 # Setup
 
-_As of 2026-12-12._ Radio Tower runs on Unraid on `ai_net`, port 8170. Each
+_As of 2026-12-14._ Radio Tower runs on Unraid on `ai_net`, port 8170. Each
 part below is optional: a door that isn't set up shows "not connected" on the
 page, and asks to that desk get a note saying so.
 
@@ -8,6 +8,23 @@ page, and asks to that desk get a note saying so.
 
 Set `RADIO_OWNER_PASSWORD` for the first start, or run
 `docker exec -it radio-tower /radio-tower passwd wizard`.
+
+### Sign in with Authentik (optional)
+
+Behind the reverse proxy's Authentik gate, Wizard's Authentik login opens the
+page with no second password. The proxy adds `X-authentik-*` headers and a
+shared secret header, `X-Authentik-Gate`; Radio Tower only believes the
+headers when that secret matches.
+
+```
+RADIO_AUTHENTIK_GATE_SECRET=<the same secret the proxy sends>
+RADIO_AUTHENTIK_GROUP=admin          # default
+RADIO_AUTHENTIK_USERS=               # optional: only these Authentik usernames
+```
+
+The page (`GET /`) then starts a normal session for `RADIO_OWNER`; the page's
+`/api` calls use that cookie. The password login keeps working. Unset the
+secret to turn it off.
 
 ## T.I.T.A.N
 
