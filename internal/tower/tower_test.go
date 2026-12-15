@@ -1034,3 +1034,49 @@ func TestHTTP_TagLongPoll(t *testing.T) {
 		t.Fatalf("long poll with a tag: %s", r.Body)
 	}
 }
+
+func TestHTTP_AuthentikSignIn(t *testing.T) {
+	const gate = "gate-secret-0123456789abcdef"
+	w := newWorld(t, func(c *Config) {
+		c.Authentik = auth.Authentik{Secret: gate, Group: "admin"}
+		c.Owner = "wizard"
+	})
+	h := w.T.Handler()
+	ctx := context.Background()
+	if err := auth.SetPassword(ctx, w.T.DB, "wizard", "a-long-password-here"); err != nil {
+		t.Fatal(err)
+	}
+	page := func(hdr ...string) *http.Cookie {
+		r := do(t, h, "GET", "/", "", nil, hdr...)
+		for _, c := range r.Result().Cookies() {
+			if c.Name == cookie && c.Value != "" {
+				return c
+			}
+		}
+		return nil
+	}
+	if page("X-Authentik-Username", "blake", "X-Authentik-Groups", "admin") != nil {
+		t.Fatal("headers without the gate secret must not sign anyone in")
+	}
+	if page("X-Authentik-Gate", "wrong", "X-Authentik-Username", "blake", "X-Authentik-Groups", "admin") != nil {
+		t.Fatal("a wrong gate secret must not sign anyone in")
+	}
+	if page("X-Authentik-Gate", gate, "X-Authentik-Username", "kid", "X-Authentik-Groups", "kid-pro|parent") != nil {
+		t.Fatal("only the admin group signs in")
+	}
+	c := page("X-Authentik-Gate", gate, "X-Authentik-Username", "blake", "X-Authentik-Groups", "authentik Admins|admin")
+	if c == nil {
+		t.Fatal("admin through the gate gets a session")
+	}
+	req := httptest.NewRequest("GET", "/api/state", nil)
+	req.AddCookie(c)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("the Authentik session opens the API: %d %s", rec.Code, rec.Body)
+	}
+	off := newWorld(t, func(c *Config) { c.Owner = "wizard" })
+	if r := do(t, off.T.Handler(), "GET", "/", "", nil, "X-Authentik-Gate", "", "X-Authentik-Username", "blake", "X-Authentik-Groups", "admin"); len(r.Result().Cookies()) != 0 {
+		t.Fatal("no secret configured = header sign-in off")
+	}
+}

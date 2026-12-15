@@ -117,6 +117,20 @@ func Login(ctx context.Context, db *store.DB, name, pw string) (string, error) {
 	return tok, nil
 }
 
+// SessionFor starts a session for an existing account without a password.
+// Only for a caller already proven by Authentik (see Authentik.Owner).
+func SessionFor(ctx context.Context, db *store.DB, name string) (string, error) {
+	u, err := db.GetUser(ctx, strings.TrimSpace(name))
+	if err != nil {
+		return "", errLogin
+	}
+	tok := NewToken()
+	if err := db.AddSession(ctx, HashToken(tok), u.Name, time.Now().Add(SessionLife)); err != nil {
+		return "", err
+	}
+	return tok, nil
+}
+
 func NewToken() string {
 	b := make([]byte, 32)
 	rand.Read(b)
