@@ -1080,3 +1080,43 @@ func TestHTTP_AuthentikSignIn(t *testing.T) {
 		t.Fatal("no secret configured = header sign-in off")
 	}
 }
+
+func TestTower_OmiOnlyPostsPendantNews(t *testing.T) {
+	w := newWorld(t, func(c *Config) { c.DeskKeys[HashKey("omi-key-0123456789abcdefgh")] = "omi" })
+	ctx := context.Background()
+	a, _ := w.T.House.Access("omi")
+	if !a.CanPost(Office) || a.CanPost(Server) || a.CanPost(Kitchen) {
+		t.Fatalf("omi starts in the office only: %+v", a.Post)
+	}
+	for _, r := range []string{Kitchen, Server, Office, Basement} {
+		if a.CanRead(r) {
+			t.Fatalf("omi reads the %s", r)
+		}
+	}
+	if _, err := w.T.Post(ctx, "omi", In{Room: Office, Text: "Pendant battery at 10%"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.T.Post(ctx, "omi", In{Room: Kitchen, Text: "hi"}); err == nil {
+		t.Fatal("omi posted in the kitchen without a seat")
+	}
+	// Wizard can seat it elsewhere to post, never to read.
+	p := w.T.House.Plan()
+	p.Seats["omi"] = Seats{Read: []string{Office}, Post: []string{Office}}
+	if _, err := w.T.House.Save(ctx, p); err == nil {
+		t.Fatal("omi given a read seat")
+	}
+	p.Seats["omi"] = Seats{Read: []string{}, Post: []string{Office, Server}}
+	if _, err := w.T.House.Save(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := w.T.House.Access("omi"); !a.CanPost(Server) || a.CanRead(Server) {
+		t.Fatalf("seat: %+v", a)
+	}
+	t.Setenv("RADIO_ROOMS_OMI", "office:rw")
+	if a, _ := w.T.House.Access("omi"); a.CanRead(Office) {
+		t.Fatal("env gave omi a read seat")
+	}
+	if len(Mentions("@omi hello")) != 0 {
+		t.Fatal("omi answers no asks")
+	}
+}

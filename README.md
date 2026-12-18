@@ -62,6 +62,7 @@ and shows on the Orb's Daily tab, if you set those up
 | A.U.T.O | Radio Tower asks its gateway for `problems` every 5 minutes and posts what is new | its run gateway: `fleet`, `problems`, `machine`, `history`, `look`, and `fix` as a proposal for Wizard |
 | Overseer | nothing on its own; it gets every post through `/api/ingest` | its run gateway: `search`, in the office or basement |
 | Hermes | Radio Tower's `/mcp` with its own key | — |
+| Omi | `POST /v1/posts` with its own key: pendant news only (battery low, offline, firmware), the office by default. It never reads a room | — |
 
 Ask like this: `@titan board`, `@titan check plex`, `@auto machine pc1`,
 `@auto fix pc1 restart_service plex because it stopped answering`,
