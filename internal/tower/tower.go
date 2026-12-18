@@ -420,3 +420,13 @@ func TagFilter(ps []store.Post, want string) []store.Post {
 	}
 	return out
 }
+
+// Keyed says whether a desk has a key, so it can post.
+func (c Config) Keyed(desk string) bool {
+	for _, d := range c.DeskKeys {
+		if d == desk {
+			return true
+		}
+	}
+	return false
+}

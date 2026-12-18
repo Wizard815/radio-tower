@@ -445,7 +445,7 @@ func (t *Tower) housePage() map[string]any {
 	p := t.House.Plan()
 	var desks []map[string]any
 	for _, d := range Desks {
-		desks = append(desks, map[string]any{"desk": d, "title": Title(d)})
+		desks = append(desks, map[string]any{"desk": d, "title": Title(d), "post_only": postOnly[d]})
 	}
 	return map[string]any{"rooms": p.Rooms, "seats": p.Seats, "desks": desks, "locked": EnvLocked(), "max_rooms": MaxRooms}
 }
@@ -456,6 +456,7 @@ func (t *Tower) deskStatus() []map[string]any {
 		{"desk": "titan", "title": "T.I.T.A.N", "connected": t.Cfg.Titan.On(), "how": "run gateway (read) + signed hook", "hook": t.Cfg.TitanHookSecret != ""},
 		{"desk": "auto", "title": "A.U.T.O", "connected": t.Cfg.Auto.On(), "how": "run gateway (read, run)"},
 		{"desk": "overseer", "title": "Overseer", "connected": t.Cfg.Overseer.On(), "how": "run gateway (search)", "ingest": t.Cfg.Ingest.On()},
+		{"desk": "omi", "title": "Omi", "connected": t.Cfg.Keyed("omi"), "how": "posts pendant news with its desk key; never reads"},
 		{"desk": "mattermost", "title": "Mattermost", "connected": t.Cfg.Mattermost.On(), "how": "radio bot, channels only " + Owner() + " is in"},
 	}
 }

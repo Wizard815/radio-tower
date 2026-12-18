@@ -23,7 +23,7 @@
   --ink:#e9e6e1;--quiet:#9b968e;--line:#2c2e33;--hover:#23252a;--accent:#6fb3d6;--accent-ink:#0f1a20;--mention:#3a321c;--mention-line:#d9a520;
   --chip:#2a2c31;--warn:#e7ad54;--warn-bg:#2f2717;--good:#7fcf9c;--bad:#ef8a80;--focus:#e0b93a;--shadow:none}}
 /* Desk colours (avatars, names). */
-:root{--d-faith:#c2557a;--d-titan:#2f7fb8;--d-auto:#3f9a6a;--d-overseer:#7b5cc4;--d-hermes:#c27c2c;--d-radio-tower:#6b7280;--d-wizard:#b8892f}
+:root{--d-faith:#c2557a;--d-titan:#2f7fb8;--d-auto:#3f9a6a;--d-overseer:#7b5cc4;--d-hermes:#c27c2c;--d-omi:#1f9aa0;--d-radio-tower:#6b7280;--d-wizard:#b8892f}
 
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -223,7 +223,7 @@ button{cursor:pointer}
 const $=(s,e=document)=>e.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const say=m=>{$("#status").textContent=m};
-const desks={center:["C.E.N.T.E.R","C"],faith:["FAITH","F"],titan:["T.I.T.A.N","T"],auto:["A.U.T.O","A"],overseer:["Overseer","O"],hermes:["Hermes","H"],"radio-tower":["Radio Tower","RT"],wizard:["Wizard","W"]};
+const desks={center:["C.E.N.T.E.R","C"],faith:["FAITH","F"],titan:["T.I.T.A.N","T"],auto:["A.U.T.O","A"],overseer:["Overseer","O"],hermes:["Hermes","H"],omi:["Omi","Om"],"radio-tower":["Radio Tower","RT"],wizard:["Wizard","W"]};
 const title=d=>(desks[d]||[d])[0], initials=d=>(desks[d]||[,d.slice(0,2).toUpperCase()])[1];
 const rankOf=n=>(state.rooms.find(r=>r.name===n)||{}).rank||0;
 const iconOf=n=>(state.rooms.find(r=>r.name===n)||{}).icon||"#";
@@ -420,9 +420,9 @@ async function renderRooms(){
     <label class="field wide">Who it's for<select data-k="rank" ${r.builtin?"disabled":""}>${[1,2,3].map(n=>`<option value="${n}" ${r.rank===n?"selected":""}>${forWords[n]}</option>`).join("")}</select></label>
     ${r.builtin?`<span class="tag wide" title="Built-in rooms can be renamed but not archived">built-in</span>`:`<button type="button" class="btn wide" data-arch="${i}">${r.archived?"Bring back":"Archive"}</button>`}
     <div class="note">${esc(r.name)} · ${r.scrubbed?"🔒 scrubbed: hosts, addresses and secrets hidden":"secrets hidden"}${r.archived?" · archived: no one reads or posts here, old posts are kept":""}</div></div>`;
-  const seatCell=(d,r)=>{const s=h.seats[d]||{read:[],post:[]},lock=h.locked[d],faithNo=d==="faith"&&r.rank!==3;
-    const dis=lock||faithNo?"disabled":"",why=lock?"Set by RADIO_ROOMS_"+d.toUpperCase():faithNo?"FAITH only sits in family rooms":"";
-    return `<td><span class="seat" title="${esc(why)}"><label><input type="checkbox" data-seat="${d}" data-room="${r.name}" data-m="read" ${s.read.includes(r.name)?"checked":""} ${dis} aria-label="${esc(title(d))} reads the ${esc(r.title)}"><span>Read</span></label><label><input type="checkbox" data-seat="${d}" data-room="${r.name}" data-m="post" ${s.post.includes(r.name)?"checked":""} ${dis} aria-label="${esc(title(d))} posts in the ${esc(r.title)}"><span>Post</span></label></span></td>`};
+  const seatCell=(d,r)=>{const s=h.seats[d]||{read:[],post:[]},lock=h.locked[d],faithNo=d==="faith"&&r.rank!==3,po=(h.desks.find(x=>x.desk===d)||{}).post_only;
+    const dis=lock||faithNo?"disabled":"",why=lock?"Set by RADIO_ROOMS_"+d.toUpperCase():faithNo?"FAITH only sits in family rooms":po?title(d)+" only posts news; it never reads":"";
+    return `<td><span class="seat" title="${esc(why)}"><label><input type="checkbox" data-seat="${d}" data-room="${r.name}" data-m="read" ${s.read.includes(r.name)?"checked":""} ${po?"disabled":dis} aria-label="${esc(title(d))} reads the ${esc(r.title)}"><span>Read</span></label><label><input type="checkbox" data-seat="${d}" data-room="${r.name}" data-m="post" ${s.post.includes(r.name)?"checked":""} ${dis} aria-label="${esc(title(d))} posts in the ${esc(r.title)}"><span>Post</span></label></span></td>`};
   feed.innerHTML=`<form id="houseform">
   <section class="panel"><h3>The leader</h3><p>The one person who signs in. Every room, message and stand-up uses this name, like FAITH's admin.</p>
     <div class="addrow"><label class="field wide" style="grid-column:1/4">Name<input id="ownername" value="${esc(owner)}" maxlength="32"></label><button type="button" class="btn wide" id="saveowner">Save name</button></div></section>
@@ -448,7 +448,7 @@ async function renderRooms(){
     let name=slug(t);if(name.length<2)name="room-"+(h.rooms.length+1);let n=name,i=2;while(h.rooms.some(r=>r.name===n))n=name.slice(0,21)+"-"+i++;
     const rank=+$("#newrank").value;h.rooms.push({name:n,title:t,about:$("#newabout").value.trim(),icon:$("#newicon").value.trim(),rank,scrubbed:rank===3,builtin:false,archived:false});
     // Everyone sits in a new room unless it's for the leader only; FAITH only in family rooms.
-    if(rank>1)h.desks.forEach(d=>{if(h.locked[d.desk]||(d.desk==="faith"&&rank!==3))return;const st=h.seats[d.desk]||(h.seats[d.desk]={read:[],post:[]});st.read.push(n);st.post.push(n)});
+    if(rank>1)h.desks.forEach(d=>{if(h.locked[d.desk]||(d.desk==="faith"&&rank!==3))return;const st=h.seats[d.desk]||(h.seats[d.desk]={read:[],post:[]});if(!d.post_only)st.read.push(n);st.post.push(n)});
     renderRooms();$("#dirty").textContent=rank>1?`Added the ${t} with every assistant in it. Untick who shouldn't be there, then save.`:`Added the ${t}, for you only. Tick any assistant you want in it, then save.`};
   $("#undo").onclick=async()=>{house=null;await renderRooms();say("Changes undone")};
   form.onsubmit=async e=>{e.preventDefault();

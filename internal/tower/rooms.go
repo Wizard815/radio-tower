@@ -63,7 +63,12 @@ var BuiltinRooms = []Room{
 }
 
 // Desks are the assistants that can have a seat. Money apps never get one.
-var Desks = []string{"faith", "titan", "auto", "overseer", "hermes"}
+var Desks = []string{"faith", "titan", "auto", "overseer", "hermes", "omi"}
+
+// postOnly desks post news and never read a room: Omi only tells about the
+// pendant (battery, offline, firmware), and nothing said in the house should
+// flow back into someone's notes.
+var postOnly = map[string]bool{"omi": true}
 
 // Access is what one desk may do in each room.
 type Access struct {
@@ -90,7 +95,7 @@ func noAccess() Access { return Access{Read: map[string]bool{}, Post: map[string
 //     the seats below, so hand-offs, stand-ups and lookups work);
 //   - FAITH sits only in family rooms: what she reads can reach the family.
 var wizardRoomSeats = map[string]Access{
-	Office:   {Read: set("overseer", "hermes"), Post: set("titan", "auto", "overseer", "hermes")},
+	Office:   {Read: set("overseer", "hermes"), Post: set("titan", "auto", "overseer", "hermes", "omi")},
 	Basement: {Read: set("overseer"), Post: set("overseer")},
 }
 
@@ -101,6 +106,10 @@ func defaultSeat(desk string, r Room) (read, post bool) {
 	}
 	if desk == "faith" && r.Rank != ForFamily {
 		return false, false
+	}
+	if postOnly[desk] {
+		// Pendant news goes to Wizard's office only, until he seats it elsewhere.
+		return false, r.Builtin && r.Name == Office
 	}
 	if r.Rank == ForWizard {
 		if s, ok := wizardRoomSeats[r.Name]; ok && r.Builtin {
@@ -114,7 +123,7 @@ func defaultSeat(desk string, r Room) (read, post bool) {
 // DeskTitle is how a desk is written for people.
 var DeskTitle = map[string]string{
 	"faith": "FAITH", "titan": "T.I.T.A.N", "auto": "A.U.T.O", "overseer": "Overseer",
-	"hermes": "Hermes", Self: "Radio Tower", "center": "C.E.N.T.E.R",
+	"hermes": "Hermes", "omi": "Omi", Self: "Radio Tower", "center": "C.E.N.T.E.R",
 }
 
 // The leader is the one person who signs in (desk id "wizard" in the API).
@@ -358,6 +367,9 @@ func cleanPlan(p HousePlan) (HousePlan, error) {
 		if !isDesk(desk) {
 			return out, fmt.Errorf("%q isn't a desk that can have a seat", desk)
 		}
+		if postOnly[desk] && len(s.Read) > 0 {
+			return out, fmt.Errorf("%s only posts news; it never reads a room", Title(desk))
+		}
 		clean := Seats{Read: []string{}, Post: []string{}}
 		for _, list := range []struct {
 			in  []string
@@ -469,6 +481,14 @@ func (h *House) Access(desk string) (Access, error) {
 }
 
 func (h *House) accessLocked(desk string) (Access, error) {
+	a, err := h.seatLocked(desk)
+	if err == nil && postOnly[desk] {
+		a.Read = map[string]bool{}
+	}
+	return a, err
+}
+
+func (h *House) seatLocked(desk string) (Access, error) {
 	if desk == Wizard || desk == Self {
 		a := noAccess()
 		for _, r := range h.rooms {
