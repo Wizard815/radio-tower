@@ -61,7 +61,7 @@ type Post struct {
 	ID      int64  `json:"id"`
 	Room    string `json:"room"`
 	Thread  int64  `json:"thread,omitempty"` // the first post of its thread; 0 = starts one
-	Desk    string `json:"desk"`             // who said it: faith, titan, auto, overseer, hermes, radio-tower, wizard
+	Desk    string `json:"desk"`             // who said it: faith, titan, auto, overseer, hermes, omi, radio-tower, wizard
 	Kind    string `json:"kind"`             // news, ask, answer, handoff, note, standup
 	Text    string `json:"text"`
 	Held    bool   `json:"held,omitempty"` // waiting for Wizard: only Wizard sees it

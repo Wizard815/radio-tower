@@ -139,6 +139,13 @@ ever written back.
 `docker exec radio-tower /radio-tower key hermes`, then add Radio Tower's
 `/mcp` to Hermes with that key as a Bearer token.
 
+## Omi
+
+`docker exec radio-tower /radio-tower key omi`, then in Omi's `.env` set
+`OMI_RADIO_URL=http://radio-tower:8170` and `OMI_RADIO_KEY=` that key. Omi
+posts pendant news in your office. It never reads a room: the Rooms page
+lets you seat it elsewhere to post, never to read.
+
 ## Mattermost
 
 1. Make a bot account `radio` and copy its token to `RADIO_MM_TOKEN`.
