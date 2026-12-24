@@ -31,3 +31,5 @@ hand work over. Go 1.24, one module, no build step for the page
 - Secrets in env vars only. Dependencies pinned, at least two weeks old.
 - New behaviour gets a test (`go test ./...`), rules especially. Test names: `TestTower_*`, `TestScrub_*`, `TestHTTP_*`.
 - Run `gofmt -w .` and `go vet ./...` before committing.
+
+Where the work stands and what is next (2026-12-24): [HANDOFF.md](HANDOFF.md).
